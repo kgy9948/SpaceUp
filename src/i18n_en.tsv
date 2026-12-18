@@ -406,3 +406,49 @@ HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다�
 적용했습니다. 다시 시작하면 효과가 납니다.	Applied. It takes effect after a restart.
 원래 값으로 되돌렸습니다. 다시 시작하면 완전히 돌아갑니다.	Original values restored. A restart completes the change.
 🧪 실험실에서 NTFS 마지막 접근 시간 기록을 껐기 때문에 접근 시간은 더 이상 새로 기록되지 않습니다.	🧪 NTFS last access time updates are off in Labs, so access times are no longer recorded.
+# 1.4.0 처음 설정 마법사
+모양	Appearance
+시작 · 업데이트	Startup & updates
+정리 방식	Cleanup options
+준비 완료	All set
+StoraNow 처음 설정	StoraNow first-run setup
+Tab · ↑↓ 이동   Space 켜기/끄기   Enter 다음   Esc 닫기	Tab · ↑↓ move   Space toggle   Enter next   Esc close
+모두 건너뛰기	Skip all
+건너뛰기	Skip
+이전	Back
+다음	Next
+일부 실험 기능은 Windows 를 다시 시작해야 적용됩니다.	Some experimental features take effect after you restart Windows.
+{0} / {1} 단계	Step {0} of {1}
+시작하기	Get started
+StoraNow 를 처음 켜셨네요. 몇 가지만 고르면 바로 쓸 수 있습니다. 모든 단계는 건너뛸 수 있고, 아무것도 고르지 않으면 지금 기본값 그대로입니다.	Welcome to StoraNow. Pick a few things and you're ready to go. Every step can be skipped, and if you don't choose anything the defaults stay as they are.
+기본은 '자동' — Windows 의 밝은/어두운 모드를 따라갑니다	The default is 'Auto' — it follows Windows' light/dark mode
+StoraNow 는 필요할 때 여는 정리 도구라 Windows 와 함께 켜지거나 트레이에 남지 않습니다. 디스크 · 시스템 파일을 다루므로 켤 때마다 관리자 권한(UAC)을 묻습니다.	StoraNow is a cleanup tool you open when you need it, so it doesn't start with Windows or stay in the tray. Because it works with disks and system files, it asks for administrator rights (UAC) each time it opens.
+명령 줄에서도 쓸 수 있습니다: storanow help	It also works from the command line: storanow help
+기준	Threshold
+자동 선택 때 그룹마다 남길 파일	The file to keep in each group when auto-selecting
+남길 파일	File to keep
+정크 정리 기본 항목	Default junk items
+정크 정리 페이지에서 처음부터 골라 둘 항목 (검사할 때 언제든 바꿀 수 있음)	Items selected from the start on the Junk cleanup page (you can change them whenever you scan)
+휴지통 · 메모리 덤프 · 셰이더 · 개발 도구 캐시 · Windows.old 는 기본으로 꺼져 있습니다.	Recycle Bin, memory dumps, shader caches, developer tool caches and Windows.old are off by default.
+백업 · 작업 폴더처럼 건드리면 안 되는 곳을 더해 두면, 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사에서 빠지고 지우거나 옮기지도 않습니다. 없으면 건너뛰세요.	Add places that must not be touched, like backup or work folders: they are skipped by large file, unused file, duplicate and empty folder scans and are never deleted or moved. Skip this if you have none.
+아직 없습니다.	None yet.
+모두 기본으로 꺼져 있습니다. 켜 보고 싶은 것만 고르세요 — 고른 것은 '다음' 을 누를 때 적용되고, 설정 › 실험실에서 언제든 끌 수 있습니다.	All are off by default. Pick only the ones you want to try — your choices are applied when you press 'Next', and you can turn them off any time in Settings › Labs.
+시스템 튜닝	System tuning
+Windows 저장소 설정을 바꿉니다. 켤 때 원래 값을 저장해 두고, 끄면 정확히 그대로 되돌립니다.	Changes Windows storage settings. The original values are saved when you turn one on and restored exactly when you turn it off.
+지금: 	Now: 
+준비가 끝났습니다. 아래는 지금 설정입니다. 모든 값은 설정에서 언제든 바꿀 수 있고, 설정 › 처음 설정 다시 로 이 마법사를 다시 열 수 있습니다.	You're all set. These are your current settings. You can change any of them in Settings at any time, and reopen this wizard with Settings › Run first-run setup again.
+요약	Summary
+자동 확인 · 닫을 때 자동 설치	Check automatically · install when closing
+자동 확인	Check automatically
+자동 확인 끔	Automatic checks off
+휴지통으로 보내기	Send to Recycle Bin
+바로 삭제 (되살릴 수 없음)	Delete permanently (can't be restored)
+접근 시간도 따짐	also uses last access time
+정크 기본 항목	Default junk items
+{0}개 골라 둠	{0} selected
+폴더 {0}개	{0} folder(s)
+모두 꺼짐	All off
+처음 설정	First-run setup
+처음 켰을 때 나온 설정 마법사 (모양 · 업데이트 · 정리 방식 · 제외할 폴더 · 실험실)	The setup wizard shown the first time you opened the app (appearance, updates, cleanup options, excluded folders, Labs)
+처음 설정 다시	Run first-run setup again
+건너뛰거나 닫아도 지금 설정은 그대로입니다.	Skipping or closing it keeps your current settings.

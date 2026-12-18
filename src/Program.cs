@@ -21,11 +21,14 @@ namespace StoraNow
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.DemoData(); return new MainForm(); }); return 0; }
+            if (args.Length >= 2 && args[0] == "--shot-firstrun") { FirstRun.Shots(args[1], args.Contains("--en")); return 0; }
+            if (args.Length >= 2 && args[0] == "--test-firstrun") return FirstRun.SelfTest(args[1]);
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
             if (args.Length > 0 && args[0] == "--labs-revert") return LabsRevertQuiet();
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
             if (Kit.ElevateIfNeeded(args)) return 0;
             if (!Kit.SingleInstance()) return 0;
+            FirstRun.MarkExistingUser();
             Kit.RunGui(() => new MainForm());
             return 0;
         }

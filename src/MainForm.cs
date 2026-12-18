@@ -36,10 +36,18 @@ namespace StoraNow
             AddFillPage("map", "폴더 크기", "", BuildMap);
             ExtraSettings = BuildMoreSettings;
             AddSettingsPage();
+            ApplyJunkSel();
+            Shown += (s, e) => AutoScanJunk();
+            // 처음 실행: 설정 마법사 (설정에 완료 표시가 없을 때만, 한 번)
+            Shown += (s, e) => { if (FirstRun.Due) BeginInvoke(new Action(() => FirstRun.Run(this))); };
+        }
+
+        /// <summary>정크 정리 기본 항목(junk.sel)을 목록에 반영 (처음 설정 마법사에서 바꿨을 때도)</summary>
+        internal static void ApplyJunkSel()
+        {
             if (_junk == null) _junk = Junk.All();
             var sel = Kit.Get("junk.sel", null);
             if (sel != null) { var on = new HashSet<string>(sel.Split(',')); foreach (var c in _junk) c.Default = on.Contains(c.Id); }
-            Shown += (s, e) => AutoScanJunk();
         }
 
         // 🧪 실험실 › 열 때 정크 미리 검사: 따로 만든 목록을 조용히 검사한 뒤 바꿔 끼움 (그 사이 직접 검사했으면 버림)
@@ -571,7 +579,7 @@ namespace StoraNow
         }
 
         static bool _dupesSimilar;
-        static readonly string[] KeepRules = { "남길 파일: 자동 (원본으로 보이는 것)", "남길 파일: 가장 오래된 것", "남길 파일: 가장 최근 것", "남길 파일: 경로가 가장 짧은 것", "남길 파일: 고른 폴더 안의 것…" };
+        internal static readonly string[] KeepRules = { "남길 파일: 자동 (원본으로 보이는 것)", "남길 파일: 가장 오래된 것", "남길 파일: 가장 최근 것", "남길 파일: 경로가 가장 짧은 것", "남길 파일: 고른 폴더 안의 것…" };
         /// <summary>선택한 중복 파일 (묶음마다 하나는 남는지 확인)</summary>
         List<FEntry> SafePick(TList list)
         {
@@ -1084,6 +1092,12 @@ namespace StoraNow
         // ── 설정 ──
         void BuildMoreSettings(FlowLayoutPanel f)
         {
+            var fr = new TCard("처음 설정", "처음 켰을 때 나온 설정 마법사 (모양 · 업데이트 · 정리 방식 · 제외할 폴더 · 실험실)");
+            var again = Btn("처음 설정 다시");
+            again.Click += (s, e) => FirstRun.Run(this);
+            Full(fr, L.Row(again, L.Text(I18n.T("건너뛰거나 닫아도 지금 설정은 그대로입니다."), true)));
+            f.Controls.Add(fr);
+
             var c = new TCard("지우기", "중복 · 큰 파일 · 안 쓰는 파일을 지울 때");
             var rb = new TCheck("휴지통으로 보내기 (되살릴 수 있음)") { Checked = UseRecycle };
             rb.CheckedChanged += (s, e) => Kit.Set("delete.recycle", rb.Checked);
@@ -1188,36 +1202,44 @@ namespace StoraNow
         }
 
         /// <summary>시스템 튜닝 켜기: 바꿀 값 · 문제 · 되돌리는 법을 보여 주고 '이해했고 켭니다' 를 눌러야 적용</summary>
-        bool SysLabOn(Labs.SysLab x)
+        bool SysLabOn(Labs.SysLab x) => SysLabConfirm(this, x) && SysLabApply(this, x);
+
+        /// <summary>시스템 튜닝 켜기 전 확인 (원래의 경고 창). 처음 설정 마법사도 이 창을 그대로 거침</summary>
+        internal static bool SysLabConfirm(IWin32Window owner, Labs.SysLab x)
         {
             string why = x.Blocked?.Invoke();
-            if (why != null) { Dialogs.Error(this, why); return false; }
-            if (x.Machine && !Kit.IsAdmin) { Dialogs.Error(this, "관리자 권한이 필요합니다."); return false; }
+            if (why != null) { Dialogs.Error(owner, why); return false; }
+            if (x.Machine && !Kit.IsAdmin && Labs.TestRoot == null) { Dialogs.Error(owner, "관리자 권한이 필요합니다."); return false; }
             string vals = string.Join("\n", x.Vals.Select(v => { var r = Labs.Read(v); return "  " + v.Path + ":  " + (r.exists ? Labs.Hex(r.value) : I18n.T("없음")) + " → " + Labs.Hex(v.Value); }));
             string text = "🧪 " + I18n.T(x.Name) + "\n\n"
                 + I18n.T("바꾸는 값:") + "\n" + vals + "\n\n"
                 + I18n.T("생길 수 있는 문제:") + "\n" + I18n.T(x.Risk) + "\n\n"
                 + I18n.T("되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: storanow labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.")
                 + (x.Reboot ? "\n\n" + I18n.T("다시 시작해야 적용됩니다.") : "");
-            if (!Dialogs.Confirm(this, text, "이해했고 켭니다", "취소", true, "시스템 설정 바꾸기")) return false;
-            try { Labs.Apply(x); }
-            catch (Exception ex) { Dialogs.Error(this, I18n.T("바꾸지 못했고, 원래 값으로 되돌렸습니다:") + "\n" + ex.Message); return false; }
-            Log(I18n.F("실험실: {0} 켬", I18n.T(x.Name)));
-            if (x.Reboot) Dialogs.Info(this, "적용했습니다. 다시 시작하면 효과가 납니다.");
-            return true;
+            return Dialogs.Confirm(owner, text, "이해했고 켭니다", "취소", true, "시스템 설정 바꾸기");
         }
 
-        bool SysLabOff(Labs.SysLab x)
+        internal static bool SysLabApply(IWin32Window owner, Labs.SysLab x, bool quiet = false)
         {
-            if (x.Machine && !Kit.IsAdmin) { Dialogs.Error(this, "관리자 권한이 필요합니다."); return false; }
-            var fail = Labs.Revert(x);
-            if (fail.Count > 0) { Dialogs.Error(this, I18n.T("일부 값을 되돌리지 못했습니다:") + "\n" + string.Join("\n", fail)); return false; }
-            Log(I18n.F("실험실: {0} 끔 (원래 값으로 되돌림)", I18n.T(x.Name)));
-            if (x.Reboot) Dialogs.Info(this, "원래 값으로 되돌렸습니다. 다시 시작하면 완전히 돌아갑니다.");
+            try { Labs.Apply(x); }
+            catch (Exception ex) { Dialogs.Error(owner, I18n.T("바꾸지 못했고, 원래 값으로 되돌렸습니다:") + "\n" + ex.Message); return false; }
+            Log(I18n.F("실험실: {0} 켬", I18n.T(x.Name)));
+            if (x.Reboot && !quiet) Dialogs.Info(owner, "적용했습니다. 다시 시작하면 효과가 납니다.");
             return true;
         }
 
-        static readonly (string id, string name, string desc, string risky)[] LabItems =
+        bool SysLabOff(Labs.SysLab x) => SysLabOff(this, x);
+        internal static bool SysLabOff(IWin32Window owner, Labs.SysLab x, bool quiet = false)
+        {
+            if (x.Machine && !Kit.IsAdmin && Labs.TestRoot == null) { Dialogs.Error(owner, "관리자 권한이 필요합니다."); return false; }
+            var fail = Labs.Revert(x);
+            if (fail.Count > 0) { Dialogs.Error(owner, I18n.T("일부 값을 되돌리지 못했습니다:") + "\n" + string.Join("\n", fail)); return false; }
+            Log(I18n.F("실험실: {0} 끔 (원래 값으로 되돌림)", I18n.T(x.Name)));
+            if (x.Reboot && !quiet) Dialogs.Info(owner, "원래 값으로 되돌렸습니다. 다시 시작하면 완전히 돌아갑니다.");
+            return true;
+        }
+
+        internal static readonly (string id, string name, string desc, string risky)[] LabItems =
         {
             ("similar", "비슷한 사진 찾기", "중복 파일 페이지에 버튼이 생깁니다. 크기 · 화질 · 형식만 다른 사진을 그림 모양으로 묶습니다 (가끔 다른 사진도 묶일 수 있음).", null),
             ("compress", "폴더 NTFS 압축", "폴더 크기 페이지의 오른쪽 클릭 메뉴에 '이 폴더 압축' 이 생깁니다. 파일을 지우지 않고 디스크 공간만 줄입니다.",

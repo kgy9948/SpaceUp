@@ -16,6 +16,7 @@
 - 🧪 실험실 (기본 꺼짐): 비슷한 사진 찾기 · 폴더 NTFS 압축 · 시스템 큰 파일(최대 절전 · 페이지 파일 · 복원 지점) · 열 때 정크 미리 검사 · 디스크 상태
 - 🧪 시스템 튜닝 (기본 꺼짐, 켤 때 경고 · 원래 값 백업 · 정확히 되돌리기): NTFS 마지막 접근 시간 기록 끄기 · NTFS 캐시 늘리기 · 저장 공간 센스로 임시 파일만 자동 정리. 설정 › 실험실 › 모두 되돌리기, `storanow labs revert`, 제거할 때 자동 복원
 - FindFirstFileEx 대량 읽기 + 다중 스레드로 수십만 파일도 몇 초, 긴 경로 지원, 바로 가기 폴더(재분석 지점)는 따라가지 않음
+- 처음 설정 마법사 (처음 켤 때 한 번): 모양 → 시작 · 업데이트 → 정리 방식 → 제외할 폴더 → 실험실 → 요약. 단계마다 건너뛰기, 키보드로 조작, 설정 › 처음 설정 다시
 - 심플 다크 / 심플 라이트(시스템 따름), 한국어 / English, 자체 자동 업데이트
 - 설정 › 정보: 버그 리포트(개인정보를 가린 로그 ZIP + 요약이 채워진 메일) · 이메일 · X · 후원
 
@@ -53,6 +54,6 @@ storanow labs [revert]                    (🧪 시스템 튜닝 상태 · 모�
 공용 코드 `src\Kit` 는 NowKit(NAMU.LABS 공용 UI · 업데이트 · CLI)에서 옵니다.
 
 ## English
-StoraNow removes files that are safe to delete (temp files, caches, update leftovers, dumps, Windows.old), finds duplicates (recycle or merge as hard links), large and long-unused files and empty folders, shows program sizes with last use, and maps folder sizes. Fast multi-threaded scanning, long path support, Windows 10/11, ~0.3 MB.
+StoraNow removes files that are safe to delete (temp files, caches, update leftovers, dumps, Windows.old), finds duplicates (recycle or merge as hard links), large and long-unused files and empty folders, shows program sizes with last use, and maps folder sizes. A first-run setup wizard (appearance, updates, cleanup options, excluded folders, Labs) can be reopened from Settings. Fast multi-threaded scanning, long path support, Windows 10/11, ~0.3 MB.
 
 MIT License · NAMU.LABS

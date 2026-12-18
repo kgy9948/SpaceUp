@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 (2026-12-18) — 처음 설정 마법사 · First-run setup
+- **처음 설정 마법사**: 처음 켤 때 한 번 ① 모양 (테마 자동 · 심플 다크 · 심플 라이트, 언어 자동 · 한국어 · English) → ② 시작 · 업데이트 (자동 확인 · 닫을 때 자동 설치) → ③ 정리 방식 (휴지통으로 보내기, 안 쓰는 파일 기준 · 접근 시간, 중복 파일 남길 파일, 정크 정리 기본 항목) → ④ 제외할 폴더 → ⑤ 실험실 (실험 기능 · 시스템 튜닝은 원래의 경고 창을 그대로 거침) → ⑥ 요약
+  - 단계마다 '건너뛰기' (그 단계는 바꾸지 않음) · '모두 건너뛰기', 마지막에 '시작하기'. 아무것도 고르지 않으면 설정 값을 하나도 쓰지 않음
+  - 중간에 닫아도 다시 뜨지 않고, 업데이트로 이 버전을 처음 켠 기존 사용자에게는 뜨지 않음
+  - **설정 › 처음 설정 › '처음 설정 다시'** 로 언제든 다시 열기
+  - 키보드: Tab · ↑↓ 이동, Space 켜기/끄기, Enter 다음, PageUp 이전, Esc 닫기
+---
+- **First-run setup wizard**: shown once on first launch — ① Appearance (theme Auto / Simple dark / Simple light, language Auto / 한국어 / English) → ② Startup & updates (automatic checks, install when closing) → ③ Cleanup options (Recycle Bin, unused file threshold and access time, duplicate keep rule, default junk items) → ④ Excluded folders → ⑤ Labs (experimental features and system tuning still go through their original warning dialogs) → ⑥ Summary
+  - 'Skip' on every step (leaves that step unchanged) and 'Skip all', 'Get started' at the end. If you choose nothing, no setting is written
+  - Closing it halfway counts as seen, and existing users updating to this version don't see it
+  - Reopen it any time from **Settings › First-run setup › Run first-run setup again**
+  - Keyboard: Tab / ↑↓ move, Space toggles, Enter next, PageUp back, Esc close
+
 ## 1.3.1 (2026-12-18) — 업데이트 확인 · Update check
 - 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
 - '시스템 큰 파일' 에서 StoraNow 로 끈 최대 절전도 실험실 › 모두 되돌리기 · 앱 제거 때 다시 켭니다 (원래 켜져 있었을 때만).
