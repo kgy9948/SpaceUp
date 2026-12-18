@@ -24,11 +24,40 @@ namespace StoraNow
             .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         static readonly string[] SkipDirs = { @"\Windows\WinSxS", @"\Windows\Installer", @"\System Volume Information", @"\$Recycle.Bin", @"\Windows\servicing", @"\Windows\System32\DriverStore" };
-        public static bool Skip(string d) => SkipDirs.Any(s => d.EndsWith(s, StringComparison.OrdinalIgnoreCase) || d.IndexOf(s + "\\", StringComparison.OrdinalIgnoreCase) >= 0);
+        public static bool Skip(string d) => SkipDirs.Any(s => d.EndsWith(s, StringComparison.OrdinalIgnoreCase) || d.IndexOf(s + "\\", StringComparison.OrdinalIgnoreCase) >= 0) || IsExcluded(d);
+
+        // ── 제외할 폴더 (설정): 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사와 지우기 · 옮기기에서 빼는 폴더 ──
+        static string _exclRaw; static string[] _excl = new string[0];
+        public static string[] Exclusions
+        {
+            get
+            {
+                string raw = Kit.Get("exclude", "");
+                if (raw != _exclRaw)
+                {
+                    _excl = raw.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim().TrimEnd('\\')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                    _exclRaw = raw;
+                }
+                return _excl;
+            }
+        }
+        public static void SetExclusions(IEnumerable<string> dirs) => Kit.Set("exclude", string.Join("|", dirs.Select(x => x.Trim().TrimEnd('\\')).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)));
+        static string[] _exclNow = new string[0];
+        /// <summary>검사를 시작할 때 한 번 읽어 둠 (폴더마다 설정을 읽지 않게)</summary>
+        public static void LoadExclusions() => _exclNow = Exclusions;
+        public static bool IsExcluded(string p)
+        {
+            foreach (var x in _exclNow)
+                if (p.StartsWith(x, StringComparison.OrdinalIgnoreCase) && (p.Length == x.Length || p[x.Length] == '\\')) return true;
+            return false;
+        }
+        /// <summary>제외 폴더 안의 것을 뺀 목록 (지우기 · 옮기기 직전 안전 확인)</summary>
+        public static List<string> NotExcluded(IEnumerable<string> paths) { LoadExclusions(); return paths.Where(p => !IsExcluded(p)).ToList(); }
 
         /// <summary>큰 파일 위에서부터 top 개</summary>
         public static List<FEntry> Large(IEnumerable<string> roots, long min, int top, CancellationToken ct, Action<string> progress = null)
         {
+            LoadExclusions();
             var bag = new ConcurrentBag<FEntry>();
             FastFs.Walk(roots, e => { if (e.Size >= min) bag.Add(e); }, ct, Skip, progress);
             return bag.OrderByDescending(e => e.Size).Take(top).ToList();
@@ -37,6 +66,7 @@ namespace StoraNow
         /// <summary>빈 폴더: 파일이 하나도 없는 폴더 (안에 빈 폴더만 있어도 빈 것). 가장 바깥 것만, 검사 범위 폴더 자체는 빼고</summary>
         public static List<(string path, int subdirs, DateTime write)> EmptyDirs(IEnumerable<string> roots, CancellationToken ct, Action<string> progress = null)
         {
+            LoadExclusions();
             var res = new List<(string, int, DateTime)>();
             // 돌려줌: 이 폴더가 비었는지, 안의 폴더 수
             (bool empty, int dirs) Visit(string dir, bool isRoot)
@@ -77,6 +107,7 @@ namespace StoraNow
         /// <summary>오래 안 쓴 파일: 마지막 수정 · 접근이 days 보다 오래된, min 보다 큰 파일 (+ 받은 파일 폴더의 오래된 설치 파일)</summary>
         public static List<FEntry> Unused(IEnumerable<string> roots, int days, long min, CancellationToken ct, Action<string> progress = null, bool useAccess = false)
         {
+            LoadExclusions();
             var cut = DateTime.Now.AddDays(-days);
             var bag = new ConcurrentBag<FEntry>();
             string dl = Path.Combine(Home, "Downloads");
@@ -95,6 +126,7 @@ namespace StoraNow
         /// <summary>중복 파일: 크기 → 앞뒤 64KB 해시 → 전체 해시 (병렬)</summary>
         public static List<DupGroup> Dupes(IEnumerable<string> roots, long min, CancellationToken ct, Action<double, string> progress = null)
         {
+            LoadExclusions();
             var all = new ConcurrentBag<FEntry>();
             progress?.Invoke(0, "파일 목록 만드는 중…");
             FastFs.Walk(roots, e => { if (e.Size >= Math.Max(1, min) && (e.Attr & (FileAttributes.System | FileAttributes.Offline)) == 0) all.Add(e); }, ct, Skip);
@@ -188,6 +220,52 @@ namespace StoraNow
             }
             return done;
         }
+
+        /// <summary>파일을 dest 폴더로 옮김 (같은 이름이 있으면 " (2)" 를 붙임, 다른 드라이브도 됨). (옮긴 수, 옮긴 크기, 실패 수)</summary>
+        public static (int moved, long bytes, int failed) Move(IList<FEntry> files, string dest, CancellationToken ct, Action<double, string> progress = null)
+        {
+            Directory.CreateDirectory(dest);
+            int moved = 0, failed = 0; long bytes = 0;
+            for (int i = 0; i < files.Count; i++)
+            {
+                if (ct.IsCancellationRequested) break;
+                var f = files[i];
+                progress?.Invoke(i / (double)files.Count, Path.GetFileName(f.Path));
+                if (string.Equals(Path.GetDirectoryName(f.Path), dest.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+                try { File.Move(f.Path, Unique(Path.Combine(dest, Path.GetFileName(f.Path)))); moved++; bytes += f.Size; }
+                catch (Exception ex) { failed++; Kit.Log("옮기기 실패 " + f.Path + ": " + ex.Message); }
+            }
+            return (moved, bytes, failed);
+        }
+        static string Unique(string p)
+        {
+            if (!File.Exists(p) && !Directory.Exists(p)) return p;
+            string d = Path.GetDirectoryName(p), n = Path.GetFileNameWithoutExtension(p), x = Path.GetExtension(p);
+            for (int i = 2; ; i++) { var c = Path.Combine(d, n + " (" + i + ")" + x); if (!File.Exists(c) && !Directory.Exists(c)) return c; }
+        }
+
+        // ── 파일 종류 (목록 거르기) ──
+        public static readonly (string name, string[] exts)[] Kinds =
+        {
+            ("모든 종류", null),
+            ("동영상", new[] { ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".ts", ".mts", ".m2ts", ".mpg", ".mpeg", ".3gp" }),
+            ("사진 · 그림", new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif", ".raw", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".psd", ".svg", ".ico" }),
+            ("음악 · 소리", new[] { ".mp3", ".wav", ".flac", ".aac", ".m4a", ".ogg", ".wma", ".opus", ".aiff" }),
+            ("압축 · 디스크 이미지", new[] { ".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz", ".zst", ".iso", ".img", ".vhd", ".vhdx", ".vmdk", ".dmg", ".wim", ".esd" }),
+            ("설치 파일", new[] { ".exe", ".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".apk", ".xapk" }),
+            ("문서", new[] { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".hwp", ".hwpx", ".txt", ".rtf", ".odt", ".csv", ".epub" }),
+            ("기타", new string[0]),
+        };
+        public static bool OfKind(string path, int kind)
+        {
+            if (kind <= 0 || kind >= Kinds.Length) return true;
+            string ext = Path.GetExtension(path);
+            if (kind == Kinds.Length - 1) return !Kinds.Skip(1).Take(Kinds.Length - 2).Any(k => k.exts.Contains(ext, StringComparer.OrdinalIgnoreCase));
+            return Kinds[kind].exts.Contains(ext, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>CSV 한 칸 (따옴표 · 쉼표 처리)</summary>
+        public static string Csv(object v) { var s = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) ?? ""; return s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s; }
 
         // ── 설치된 프로그램 (크기 · 마지막 사용 추정) ──
         public static List<ProgramInfo> Programs()

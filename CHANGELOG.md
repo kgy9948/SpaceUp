@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 — 2026-12-18
+- **제외할 폴더**: 설정에서 고른 폴더(백업 · 작업 폴더 등)는 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사에서 빠지고, 지우거나 옮기지도 않습니다. 폴더 크기의 오른쪽 클릭 메뉴 '검사에서 제외', CLI `storanow exclude [add|remove DIR]`
+- **옮기기**: 큰 파일 · 안 쓰는 파일에서 고른 파일을 다른 폴더 · 드라이브로 옮김 (남은 공간 확인, 같은 이름은 (2) 를 붙임)
+- **파일 종류 거르기 · CSV 내보내기**: 큰 파일 · 안 쓰는 파일을 동영상 · 사진 · 음악 · 압축/디스크 이미지 · 설치 파일 · 문서 · 기타로 거르기, 큰 파일 · 안 쓰는 파일 · 중복 결과를 CSV 로 저장
+- **중복 파일 남길 파일 규칙**: 자동 · 가장 오래된 것 · 가장 최근 것 · 경로가 가장 짧은 것 · 고른 폴더 안의 것
+- **정리 기록**: 설정에 최근 정리 기록과 지금까지 확보한 공간 합계, 한눈에에도 합계 표시 (기록 보기 · 지우기)
+- 🧪 **실험실** (설정, 기본 꺼짐): 비슷한 사진 찾기 · 폴더 NTFS 압축 · 시스템 큰 파일(최대 절전 · 페이지 · 스왑 파일 · 복원 지점, 최대 절전 끄기/켜기) · 열 때 정크 미리 검사. CLI `similar`, `compress` (실험실에서 켜야 함)
+
+---
+
+- **Excluded folders**: folders you pick in Settings (backups, work folders…) are skipped by large file, unused file, duplicate and empty folder scans and are never deleted or moved. 'Exclude from scans' in the Folder sizes right-click menu, CLI `storanow exclude [add|remove DIR]`
+- **Move**: move selected large or unused files to another folder or drive (checks free space, adds (2) on name clashes)
+- **File type filter & CSV export**: filter large and unused files by videos, photos, music, archives/disk images, installers, documents or other; save large, unused and duplicate results as CSV
+- **Duplicate keep rules**: automatic, oldest, newest, shortest path, or the one inside a chosen folder
+- **Cleanup history**: recent cleanups and total space freed in Settings, total also on Overview (open or clear history)
+- 🧪 **Labs** (Settings, off by default): find similar photos, folder NTFS compression, large system files (hibernation, page and swap files, restore points; turn hibernation off/on), scan junk on open. CLI `similar`, `compress` (turn on in Labs first)
+
 ## 1.1.4 — 2026-12-18
 - 고침: 다른 프로세스(명령 줄 · 관리자로 다시 실행 등)가 바꾼 설정을 켜져 있는 앱이 몰랐고, 나중에 저장하면서 그 값을 덮어쓰던 문제 (설정 파일이 바뀌면 다시 읽고, 저장 직전에도 다시 읽음)
 

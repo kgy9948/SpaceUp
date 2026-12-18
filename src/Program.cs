@@ -61,6 +61,9 @@ namespace StoraNow
                     case "tree": return TreeCmd(a, cts.Token);
                     case "programs": return ProgramsCmd();
                     case "empty": return EmptyCmd(a, cts.Token);
+                    case "exclude": return ExcludeCmd(a);
+                    case "similar": return SimilarCmd(a, cts.Token);
+                    case "compress": return CompressCmd(a, cts.Token);
                     case "version": Cli.Out("StoraNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -85,7 +88,10 @@ namespace StoraNow
                 ("size <DIR> [--top 20]", "하위 폴더 크기"),
                 ("tree <DIR> [--depth 2] [--min 100M] [--compare] [--types] [--files 20]", "폴더 나무 (할당 크기 · 폴더 수 · 예전 스냅숏과 비교 · 파일 종류 · 큰 파일)"),
                 ("programs", "설치된 프로그램 크기 · 마지막 사용"),
-                ("empty [폴더...] [--delete]", "빈 폴더 찾기 (--delete: 휴지통으로)") })
+                ("empty [폴더...] [--delete]", "빈 폴더 찾기 (--delete: 휴지통으로)"),
+                ("exclude [add|remove DIR]", "검사에서 뺄 폴더 보기 · 더하기 · 빼기"),
+                ("similar [DIR…] [--dist 6]", "🧪 비슷한 사진 묶음 (실험실에서 켜야 함)"),
+                ("compress <DIR> [--lzx] [--undo]", "🧪 폴더 NTFS 압축 · 풀기 (실험실에서 켜야 함)") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
             Cli.Out("");
             Cli.Out(I18n.T("폴더를 주지 않으면 내 폴더(바탕 화면 · 문서 · 받은 파일 · 사진 · 동영상 · 음악)를 검사합니다."));
@@ -166,6 +172,61 @@ namespace StoraNow
             int n = res.Count(e => !Directory.Exists(e.path));
             Cli.Out(I18n.F("빈 폴더 {0}개 지움", n));
             return n == res.Count ? 0 : 1;
+        }
+
+        static int ExcludeCmd(List<string> a)
+        {
+            if (a.Count >= 2 && (a[0] == "add" || a[0] == "remove"))
+            {
+                string d = Path.GetFullPath(a[1]).TrimEnd('\\');
+                if (a[0] == "add") Finder.SetExclusions(Finder.Exclusions.Concat(new[] { d }));
+                else Finder.SetExclusions(Finder.Exclusions.Where(x => !x.Equals(d, StringComparison.OrdinalIgnoreCase)));
+            }
+            else if (a.Count > 0) { Cli.Err(I18n.T("사용법: storanow exclude [add|remove DIR]")); return 2; }
+            if (Cli.Json) { Cli.JsonOut(Finder.Exclusions.Cast<object>().ToList()); return 0; }
+            foreach (var x in Finder.Exclusions) Cli.Out(x);
+            Cli.Out(I18n.F("제외할 폴더 {0}개", Finder.Exclusions.Length));
+            return 0;
+        }
+
+        static bool LabOff(string id, string name)
+        {
+            if (Labs.On(id)) return false;
+            Cli.Err(I18n.F("실험 기능입니다. 앱의 설정 › 실험실에서 '{0}' 을(를) 먼저 켜세요.", I18n.T(name)));
+            return true;
+        }
+
+        static int SimilarCmd(List<string> a, CancellationToken ct)
+        {
+            if (LabOff("similar", "비슷한 사진 찾기")) return 3;
+            int dist = int.TryParse(Cli.Opt(a, "--dist"), out var dd) ? dd : 6;
+            var res = Labs.Similar(Roots(a), dist, ct, (p, m) => Cli.Progress((p >= 0 ? (int)(p * 100) + "%  " : "") + I18n.T(m ?? "")));
+            Cli.ProgressEnd();
+            if (Cli.Json) { Cli.JsonOut(res.Select(g => new Dictionary<string, object> { ["files"] = g.Files.Select(f => f.Path).ToList() }).ToList()); return 0; }
+            foreach (var g in res)
+            {
+                Cli.Out(I18n.F("── 비슷한 사진 {0}장", g.Files.Count));
+                foreach (var f in g.Files) Cli.Out("   " + Kit.Size(f.Size).PadLeft(10) + "  " + f.Path);
+            }
+            Cli.Out(I18n.F("비슷한 사진 묶음 {0}개", res.Count));
+            return 0;
+        }
+
+        static int CompressCmd(List<string> a, CancellationToken ct)
+        {
+            if (LabOff("compress", "폴더 NTFS 압축")) return 3;
+            bool lzx = Cli.Flag(a, "--lzx"), undo = Cli.Flag(a, "--undo");
+            if (a.Count == 0) { Cli.Err(I18n.T("사용법: storanow compress <DIR> [--lzx] [--undo]")); return 2; }
+            string dir = Path.GetFullPath(a[0]);
+            var why = Labs.CompressBlocked(dir);
+            if (why != null) { Cli.Err(I18n.T(why)); return 2; }
+            if (!Cli.Confirm(I18n.F(undo ? "{0} 의 압축을 풀까요?" : "{0} 를 압축할까요?", dir))) return 1;
+            Cli.Progress("compact.exe…");
+            var r = Labs.Compress(dir, lzx, undo, ct);
+            Cli.ProgressEnd();
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["before"] = r.before, ["after"] = r.after, ["code"] = r.code }); return r.code == 0 ? 0 : 1; }
+            Cli.Out(I18n.F("디스크에서 차지하는 크기: {0} → {1}", Kit.Size(r.before), Kit.Size(r.after)));
+            return r.code == 0 ? 0 : 1;
         }
 
         static int DupesCmd(List<string> a, CancellationToken ct)

@@ -12,6 +12,8 @@
 - 폴더 크기 (TreeSize 처럼): 펼치는 나무 · 크기 막대 · 할당 크기 · 파일 · 폴더 수 · 상위 대비 % · 마지막 변경, 보기 기준 · 단위 · 최소 크기 · 이름 찾기, 예전 스냅숏과 비교, 파일 종류 · 큰 파일 200개, CSV 내보내기
 - 빈 폴더: 파일이 하나도 없는 폴더(빈 폴더만 든 것 포함)를 찾아 휴지통으로. 숨김 · 시스템 · .git 같은 프로그램 폴더는 건드리지 않음
 - 프로그램 크기 · 마지막 사용(Prefetch) · 바로 제거
+- 제외할 폴더 (검사 · 지우기 · 옮기기에서 빼기), 큰 · 안 쓰는 파일을 다른 드라이브로 옮기기, 파일 종류 거르기, CSV 내보내기, 중복 파일 남길 파일 규칙, 정리 기록 · 확보한 공간 합계
+- 🧪 실험실 (기본 꺼짐): 비슷한 사진 찾기 · 폴더 NTFS 압축 · 시스템 큰 파일(최대 절전 · 페이지 파일 · 복원 지점) · 열 때 정크 미리 검사
 - FindFirstFileEx 대량 읽기 + 다중 스레드로 수십만 파일도 몇 초, 긴 경로 지원, 바로 가기 폴더(재분석 지점)는 따라가지 않음
 - 심플 다크 / 심플 라이트(시스템 따름), 한국어 / English, 자체 자동 업데이트
 - 설정 › 정보: 버그 리포트(개인정보를 가린 로그 ZIP + 요약이 채워진 메일) · 이메일 · X · 후원
@@ -27,6 +29,9 @@ storanow size <DIR> [--top 20]
 storanow tree <DIR> [--depth 2] [--min 100M] [--compare] [--types] [--files 20]
 storanow programs
 storanow empty [DIR…] [--delete]
+storanow exclude [add|remove DIR]
+storanow similar [DIR…] [--dist 6]        (🧪 실험실)
+storanow compress <DIR> [--lzx] [--undo]  (🧪 실험실)
 공통: --json  -q  -y
 ```
 
