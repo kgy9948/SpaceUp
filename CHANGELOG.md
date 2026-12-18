@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 (2026-12-18) — 업데이트 확인 · Update check
+- 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
+- '시스템 큰 파일' 에서 StoraNow 로 끈 최대 절전도 실험실 › 모두 되돌리기 · 앱 제거 때 다시 켭니다 (원래 켜져 있었을 때만).
+---
+- Update checks read the site's releases.json first, so they hit GitHub's rate limit (403) less often (data under 3 hours old is used as is, otherwise GitHub is asked).
+- Hibernation turned off from 'Large system files' is turned back on by Labs › Restore all and on uninstall (only if it was on before).
+
 ## 1.3.0 — 2026-12-18
 - 🧪 **실험실 › 디스크 상태** (읽기만 함): 한눈에 페이지에 디스크마다 SSD/HDD · 연결 방식 · 건강 · 온도 · 수명 사용량 · 켜진 시간 · 고치지 못한 읽기 오류
 - 🧪 **실험실 › 시스템 튜닝** (기본 꺼짐, Windows 값을 바꿈): 켤 때 바꿀 값(키 · 값 이름 · 지금 값 → 새 값) · 생길 수 있는 문제 · 되돌리는 법을 보여 주고 '이해했고 켭니다' 를 눌러야 적용. 바꾸기 전 값을 저장해 두었다가 끄면 정확히 그대로 되돌림 (없던 값은 지움)

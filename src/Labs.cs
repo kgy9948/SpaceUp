@@ -373,6 +373,13 @@ namespace StoraNow
                 if (x.Machine && TestRoot == null && !Kit.IsAdmin) { needAdmin = true; continue; }
                 fail.AddRange(Revert(x));
             }
+            // '시스템 큰 파일' 에서 StoraNow 로 끈 최대 절전도 다시 켬 (원래 켜져 있었을 때만 기록됨)
+            if (Kit.Get("lab.bak.hibernate", "") == "on" && TestRoot == null)
+            {
+                if (!Kit.IsAdmin) needAdmin = true;
+                else if (SetHibernate(true, out string o) == 0) { Kit.Set("lab.bak.hibernate", ""); Kit.Log("최대 절전 원래대로 켬 (powercfg /h on)"); }
+                else fail.Add("powercfg /h on: " + (o ?? "").Trim());
+            }
             return fail;
         }
     }

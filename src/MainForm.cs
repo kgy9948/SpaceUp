@@ -307,7 +307,10 @@ namespace StoraNow
                 string q = hib ? "최대 절전을 끕니다 (powercfg /h off).\nhiberfil.sys 가 지워지고, 빠른 시작과 '최대 절전' 메뉴도 함께 꺼집니다. 다시 켜려면 이 버튼을 다시 누르세요."
                                : "최대 절전을 켭니다 (powercfg /h on). hiberfil.sys 가 다시 만들어집니다.";
                 if (!Dialogs.Confirm(this, q, hib ? "끄기" : "켜기", "취소", hib)) return;
+                if (hib) Kit.Set("lab.bak.hibernate", "on");   // StoraNow 가 껐다는 기록: 모두 되돌리기 · 제거 때 다시 켬
                 int code = Labs.SetHibernate(!hib, out string output);
+                if (!hib && code == 0) Kit.Set("lab.bak.hibernate", "");   // 직접 다시 켰으면 되돌릴 것 없음
+                if (hib && code != 0) Kit.Set("lab.bak.hibernate", "");
                 Log(hib ? "최대 절전 끔 (powercfg /h off)" : "최대 절전 켬 (powercfg /h on)");
                 if (code != 0) Dialogs.Error(this, I18n.F("powercfg 가 실패했습니다 (코드 {0}).", code) + "\n" + (output ?? "").Trim());
                 _sys = null; RefreshPage();
