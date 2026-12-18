@@ -22,6 +22,7 @@ namespace StoraNow
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.DemoData(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
+            if (args.Length > 0 && args[0] == "--labs-revert") return LabsRevertQuiet();
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
             if (Kit.ElevateIfNeeded(args)) return 0;
             if (!Kit.SingleInstance()) return 0;
@@ -64,6 +65,7 @@ namespace StoraNow
                     case "exclude": return ExcludeCmd(a);
                     case "similar": return SimilarCmd(a, cts.Token);
                     case "compress": return CompressCmd(a, cts.Token);
+                    case "labs": return LabsCmd(a);
                     case "version": Cli.Out("StoraNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -91,7 +93,8 @@ namespace StoraNow
                 ("empty [폴더...] [--delete]", "빈 폴더 찾기 (--delete: 휴지통으로)"),
                 ("exclude [add|remove DIR]", "검사에서 뺄 폴더 보기 · 더하기 · 빼기"),
                 ("similar [DIR…] [--dist 6]", "🧪 비슷한 사진 묶음 (실험실에서 켜야 함)"),
-                ("compress <DIR> [--lzx] [--undo]", "🧪 폴더 NTFS 압축 · 풀기 (실험실에서 켜야 함)") })
+                ("compress <DIR> [--lzx] [--undo]", "🧪 폴더 NTFS 압축 · 풀기 (실험실에서 켜야 함)"),
+                ("labs [revert]", "🧪 실험실 시스템 튜닝 상태 · 바꾼 Windows 값을 모두 원래대로 되돌리기") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
             Cli.Out("");
             Cli.Out(I18n.T("폴더를 주지 않으면 내 폴더(바탕 화면 · 문서 · 받은 파일 · 사진 · 동영상 · 음악)를 검사합니다."));
@@ -187,6 +190,41 @@ namespace StoraNow
             foreach (var x in Finder.Exclusions) Cli.Out(x);
             Cli.Out(I18n.F("제외할 폴더 {0}개", Finder.Exclusions.Length));
             return 0;
+        }
+
+        // 🧪 실험실 시스템 튜닝: 상태 보기 · 모두 되돌리기
+        static int LabsCmd(List<string> a)
+        {
+            if (a.Count > 0 && a[0].Equals("revert", StringComparison.OrdinalIgnoreCase))
+            {
+                var fail = Labs.RevertAll(out bool needAdmin);
+                foreach (var f in fail) Cli.Err(f);
+                if (needAdmin) { Cli.Err(I18n.T("HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다시 실행하세요.")); return 1; }
+                if (fail.Count > 0) return 1;
+                Cli.Out(I18n.T("바꾼 Windows 값을 모두 원래대로 되돌렸습니다. 일부는 다시 시작해야 적용됩니다."));
+                return 0;
+            }
+            if (a.Count > 0) { Cli.Err(I18n.T("사용법: storanow labs [revert]")); return 2; }
+            if (Cli.Json)
+            {
+                Cli.JsonOut(Labs.SysLabs.Select(x => (object)new Dictionary<string, object> { ["id"] = x.Id, ["on"] = Labs.On(x.Id), ["backup"] = Labs.HasBackup(x), ["now"] = Labs.Now(x) }).ToList());
+                return 0;
+            }
+            Cli.Table(new[] { "id", I18n.T("이름"), I18n.T("켜짐"), I18n.T("백업"), I18n.T("지금 값") },
+                Labs.SysLabs.Select(x => (IList<string>)new[] { x.Id, I18n.T(x.Name), Labs.On(x.Id) ? "O" : "-", Labs.HasBackup(x) ? "O" : "-", Labs.Now(x) }));
+            return 0;
+        }
+
+        /// <summary>제거할 때 (setup.ini cleanup.exec) · 창 없이: 바꾼 시스템 값을 되돌림. HKLM 백업이 있는데 관리자가 아니면 관리자로 다시 실행해 기다림</summary>
+        static int LabsRevertQuiet()
+        {
+            try
+            {
+                Labs.RevertAll(out bool needAdmin);
+                if (needAdmin) Kit.RelaunchElevated("--labs-revert", true);
+                return Labs.AnyBackup ? 1 : 0;
+            }
+            catch (Exception ex) { Kit.Log("--labs-revert: " + ex.Message); return 1; }
         }
 
         static bool LabOff(string id, string name)

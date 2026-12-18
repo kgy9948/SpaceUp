@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 — 2026-12-18
+- 🧪 **실험실 › 디스크 상태** (읽기만 함): 한눈에 페이지에 디스크마다 SSD/HDD · 연결 방식 · 건강 · 온도 · 수명 사용량 · 켜진 시간 · 고치지 못한 읽기 오류
+- 🧪 **실험실 › 시스템 튜닝** (기본 꺼짐, Windows 값을 바꿈): 켤 때 바꿀 값(키 · 값 이름 · 지금 값 → 새 값) · 생길 수 있는 문제 · 되돌리는 법을 보여 주고 '이해했고 켭니다' 를 눌러야 적용. 바꾸기 전 값을 저장해 두었다가 끄면 정확히 그대로 되돌림 (없던 값은 지움)
+  - **NTFS 마지막 접근 시간 기록 끄기**: `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\NtfsDisableLastAccessUpdate` → 0x80000001 (다시 시작 후)
+  - **NTFS 캐시 늘리기**: 같은 키 `NtfsMemoryUsage` → 2 (다시 시작 후)
+  - **저장 공간 센스: 임시 파일만 자동 정리**: `HKCU\…\StorageSense\Parameters\StoragePolicy` 의 01 · 04 = 1, 08 · 32 = 0 (휴지통 · 받은 파일 자동 비우기 끔), 2048 = 0 (공간이 부족할 때)
+- **실험실 › 모두 되돌리기**: 실험실이 바꾼 Windows 값을 모두 원래대로 되돌리고 실험 기능을 모두 끔. CLI `storanow labs [revert]`, 앱을 제거할 때도 자동으로 되돌림
+
+---
+
+- 🧪 **Labs › Disk health** (read-only): SSD/HDD, bus, health, temperature, wear, power-on hours and uncorrected read errors for each disk on the Overview page
+- 🧪 **Labs › System tuning** (off by default, changes Windows values): turning one on shows the exact values (key, value name, current → new), possible problems and how to undo, and only applies after 'I understand, turn it on'. The original values are saved and restored exactly when you turn it off (values that didn't exist are removed)
+  - **Turn off NTFS last access time updates**: `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\NtfsDisableLastAccessUpdate` → 0x80000001 (after restart)
+  - **Larger NTFS cache**: `NtfsMemoryUsage` in the same key → 2 (after restart)
+  - **Storage Sense: clean temporary files only**: in `HKCU\…\StorageSense\Parameters\StoragePolicy`, 01 and 04 = 1, 08 and 32 = 0 (no automatic Recycle Bin / Downloads cleanup), 2048 = 0 (when space runs low)
+- **Labs › Revert all**: restores every Windows value Labs changed and turns off all experimental features. CLI `storanow labs [revert]`; also restored automatically on uninstall
+
 ## 1.2.0 — 2026-12-18
 - **제외할 폴더**: 설정에서 고른 폴더(백업 · 작업 폴더 등)는 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사에서 빠지고, 지우거나 옮기지도 않습니다. 폴더 크기의 오른쪽 클릭 메뉴 '검사에서 제외', CLI `storanow exclude [add|remove DIR]`
 - **옮기기**: 큰 파일 · 안 쓰는 파일에서 고른 파일을 다른 폴더 · 드라이브로 옮김 (남은 공간 확인, 같은 이름은 (2) 를 붙임)

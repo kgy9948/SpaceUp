@@ -352,3 +352,57 @@ powercfg 가 실패했습니다 (코드 {0}).	powercfg failed (code {0}).
 다시 읽기	Reload
 열 때 정크 미리 검사	Scan junk on open
 앱을 열면 뒤에서 정크를 검사해 두어, 한눈에 페이지에 정리할 수 있는 크기가 바로 보입니다.	Scans junk in the background when the app opens, so the Overview page shows what can be cleaned right away.
+# 1.3.0: 실험실 2차 — 디스크 상태 · 시스템 튜닝 (NTFS 접근 시간 · NTFS 캐시 · 저장 공간 센스) · 모두 되돌리기
+정상	Healthy
+주의	Warning
+나쁨	Unhealthy
+켜짐	On
+백업	Backup
+지금 값	Current value
+디스크 상태	Disk health
+🧪 디스크 상태	🧪 Disk health
+한눈에 페이지에 디스크마다 SSD/HDD · 건강 · 온도 · 수명 사용량 · 켜진 시간을 보여 줍니다 (읽기만 함).	Shows SSD/HDD, health, temperature, wear and power-on hours for each disk on the Overview page (read-only).
+Windows 가 알려 주는 디스크 건강 · 온도 · 수명 (값은 장치마다 다를 수 있음)	Disk health, temperature and wear as reported by Windows (varies by device)
+디스크 정보를 읽지 못했습니다.	Couldn't read disk information.
+수명 {0}% 사용	{0}% of life used
+{0}시간 켜짐	{0} hours powered on
+고치지 못한 읽기 오류 {0}	{0} uncorrected read errors
+주의가 필요한 디스크가 있습니다. 중요한 파일을 먼저 다른 곳에 백업하세요.	A disk needs attention. Back up important files somewhere else first.
+NTFS 마지막 접근 시간 기록 끄기	Turn off NTFS last access time updates
+파일을 읽기만 해도 디스크에 쓰던 '마지막 접근 시간' 기록을 멈춰, 파일이 많은 폴더를 훑거나 여는 일이 빨라지고 디스크 쓰기가 줄어듭니다 (fsutil behavior set disablelastaccess 1 과 같음).	Stops writing the 'last access time' to disk every time a file is merely read, so browsing and scanning folders with many files gets faster and the disk gets fewer writes (same as fsutil behavior set disablelastaccess 1).
+'마지막으로 연 때' 를 보는 프로그램(백업 · 정리 도구, StoraNow 의 '접근 시간도 따지기' 기준)이 정확하지 않게 됩니다. 마지막 고친 시간은 그대로 기록됩니다.	Programs that look at 'last opened' (backup and cleanup tools, StoraNow's 'also consider access time' rule) become inaccurate. Last modified time is still recorded.
+NTFS 캐시 늘리기	Larger NTFS cache
+NTFS 가 폴더 · 파일 정보를 메모리에 더 많이 담아 두게 해, 파일이 아주 많은 드라이브를 훑을 때 빨라집니다 (fsutil behavior set memoryusage 2 와 같음).	Lets NTFS keep more folder and file information in memory, so scanning drives with very many files gets faster (same as fsutil behavior set memoryusage 2).
+커널 메모리를 조금 더 씁니다. 메모리가 8GB 보다 적은 PC 에서는 다른 프로그램이 느려질 수 있습니다.	Uses a bit more kernel memory. On PCs with less than 8 GB of RAM other programs may slow down.
+저장 공간 센스: 임시 파일만 자동 정리	Storage Sense: clean temporary files only
+Windows 저장 공간 센스를 켜서, 디스크 공간이 모자랄 때 앱이 쓰지 않는 임시 파일을 Windows 가 알아서 지우게 합니다. 휴지통 · 받은 파일 자동 비우기는 꺼 둡니다.	Turns on Windows Storage Sense so Windows removes temporary files apps aren't using when disk space runs low. Automatic Recycle Bin and Downloads cleanup stay off.
+앱이 쓰지 않는 임시 파일만 지웁니다 (정크 정리의 임시 파일과 같은 종류). 켜져 있는 동안 휴지통 · 받은 파일 자동 비우기를 꺼 두며, 끄면 원래 설정으로 돌아갑니다.	Only temporary files apps aren't using are removed (the same kind as in Junk cleanup). While on, automatic Recycle Bin and Downloads cleanup are kept off; turning it off restores your original settings.
+조직 정책으로 저장 공간 센스가 막혀 있습니다.	Storage Sense is blocked by an organization policy.
+{0} 값의 형식이 예상과 달라 건드리지 않습니다.	{0} has an unexpected value type, so it's left untouched.
+🧪 실험실 시스템 튜닝 상태 · 바꾼 Windows 값을 모두 원래대로 되돌리기	🧪 Labs system tuning status · restore every changed Windows value
+HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다시 실행하세요.	HKLM values need administrator rights. Run it again from an administrator terminal.
+바꾼 Windows 값을 모두 원래대로 되돌렸습니다. 일부는 다시 시작해야 적용됩니다.	All changed Windows values were restored. Some take effect after a restart.
+사용법: storanow labs [revert]	Usage: storanow labs [revert]
+시스템 튜닝 — Windows 저장소 설정을 바꿉니다. 켤 때 원래 값을 저장해 두고, 끄면 정확히 그대로 되돌립니다.	System tuning — changes Windows storage settings. The original values are saved when you turn one on and restored exactly when you turn it off.
+(시스템)	(system)
+지금:	Now:
+다시 시작해야 적용	applies after restart
+관리자 권한 필요	needs admin
+모두 되돌리기	Revert all
+실험실이 바꾼 Windows 값을 모두 원래대로 되돌리고, 실험 기능을 모두 끕니다.	Restores every Windows value Labs changed and turns off all experimental features.
+일부 값을 되돌리지 못했습니다:	Some values couldn't be restored:
+모두 되돌렸습니다. 일부는 다시 시작해야 적용됩니다.	Everything was restored. Some changes take effect after a restart.
+모두 되돌렸습니다.	Everything was restored.
+앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: storanow labs revert	Also restored automatically when the app is uninstalled. Command line: storanow labs revert
+바꾸는 값:	Values changed:
+생길 수 있는 문제:	Possible problems:
+되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: storanow labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.	How to undo: turn this off, or Settings › Labs › Revert all (command line: storanow labs revert). The values from before the change are saved and restored exactly.
+다시 시작해야 적용됩니다.	Takes effect after a restart.
+이해했고 켭니다	I understand, turn it on
+시스템 설정 바꾸기	Change system settings
+바꾸지 못했고, 원래 값으로 되돌렸습니다:	Couldn't apply it; the original values were restored:
+실험실: {0} 켬	Labs: turned on {0}
+실험실: {0} 끔 (원래 값으로 되돌림)	Labs: turned off {0} (original values restored)
+적용했습니다. 다시 시작하면 효과가 납니다.	Applied. It takes effect after a restart.
+원래 값으로 되돌렸습니다. 다시 시작하면 완전히 돌아갑니다.	Original values restored. A restart completes the change.
+🧪 실험실에서 NTFS 마지막 접근 시간 기록을 껐기 때문에 접근 시간은 더 이상 새로 기록되지 않습니다.	🧪 NTFS last access time updates are off in Labs, so access times are no longer recorded.

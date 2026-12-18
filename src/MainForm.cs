@@ -236,6 +236,46 @@ namespace StoraNow
             Full(more, L.Row(b1, b2, b3));
             f.Controls.Add(more);
             if (Labs.On("sysfiles")) f.Controls.Add(SysFilesCard());
+            if (Labs.On("diskhealth")) f.Controls.Add(DiskHealthCard());
+        }
+
+        // 🧪 실험실 › 디스크 상태 (읽기 전용)
+        static List<Labs.DiskInfo> _disks; static bool _disksLoading; static string _disksErr;
+        TCard DiskHealthCard()
+        {
+            var c = new TCard("🧪 디스크 상태", "Windows 가 알려 주는 디스크 건강 · 온도 · 수명 (값은 장치마다 다를 수 있음)");
+            if (_disks == null)
+            {
+                Full(c, Sub("불러오는 중…"));
+                if (!_disksLoading)
+                {
+                    _disksLoading = true;
+                    Task.Run(() => Labs.Disks()).ContinueWith(tk =>
+                    {
+                        _disksLoading = false; _disksErr = tk.IsFaulted ? tk.Exception.GetBaseException().Message : null;
+                        _disks = tk.IsFaulted ? new List<Labs.DiskInfo>() : tk.Result;
+                        try { if (!IsDisposed) BeginInvoke(new Action(() => { if (Page == "home") RefreshPage(); })); } catch { }
+                    });
+                }
+                return c;
+            }
+            var t = T.Cur;
+            if (_disks.Count == 0) Full(c, Sub(_disksErr ?? I18n.T("디스크 정보를 읽지 못했습니다.")));
+            foreach (var d in _disks)
+            {
+                var parts = new List<string> { d.Media + (d.Bus.Length > 0 ? " · " + d.Bus : ""), Kit.Size(d.Size), I18n.T(d.Health) };
+                if (d.Temp != null) parts.Add(d.Temp + "°C");
+                if (d.Wear != null) parts.Add(I18n.F("수명 {0}% 사용", d.Wear));
+                if (d.Hours != null) parts.Add(I18n.F("{0}시간 켜짐", d.Hours.Value.ToString("N0")));
+                if (d.ReadErrors > 0) parts.Add(I18n.F("고치지 못한 읽기 오류 {0}", d.ReadErrors));
+                var v = L.Text(string.Join(" · ", parts));
+                if (d.Warn) v.ForeColor = t.Warn;
+                Row(c, d.Name, v);
+            }
+            if (_disks.Any(d => d.Warn)) Full(c, L.Color_(I18n.T("주의가 필요한 디스크가 있습니다. 중요한 파일을 먼저 다른 곳에 백업하세요."), t.Warn, true));
+            var re = Btn("다시 읽기"); re.Click += (s, e) => { _disks = null; RefreshPage(); };
+            Full(c, re);
+            return c;
         }
 
         // 🧪 실험실 › 시스템 큰 파일
@@ -1052,6 +1092,7 @@ namespace StoraNow
             acc.CheckedChanged += (s, e) => Kit.Set("unused.access", acc.Checked);
             Full(u, acc);
             Full(u, Sub("기본은 마지막으로 고친 때만 봅니다. 백신 · 검색 색인이 파일을 읽을 때도 접근 시간이 바뀌어서, 켜면 거의 모든 파일이 최근에 쓴 것으로 보일 수 있습니다."));
+            if (Labs.On("lastaccess")) Full(u, L.Color_(I18n.T("🧪 실험실에서 NTFS 마지막 접근 시간 기록을 껐기 때문에 접근 시간은 더 이상 새로 기록되지 않습니다."), T.Cur.Warn));
             f.Controls.Add(u);
 
             // 제외할 폴더
@@ -1103,7 +1144,74 @@ namespace StoraNow
                 Full(lab, cb);
                 Full(lab, Sub(desc));
             }
+
+            // 🧪 시스템 튜닝: Windows 값을 바꿈 — 켤 때 경고 · 원래 값 백업 · 끄면 정확히 되돌림
+            Full(lab, L.Color_(I18n.T("시스템 튜닝 — Windows 저장소 설정을 바꿉니다. 켤 때 원래 값을 저장해 두고, 끄면 정확히 그대로 되돌립니다."), t.Warn, true));
+            foreach (var x in Labs.SysLabs)
+            {
+                var sx = x;
+                var cb = new TCheck("🧪 " + I18n.T(x.Name) + "  " + I18n.T("(시스템)")) { Checked = Labs.On(x.Id) };
+                bool busy = false;
+                cb.CheckedChanged += (s, e) =>
+                {
+                    if (busy || cb.Checked == Labs.On(sx.Id)) return;
+                    busy = true;
+                    try
+                    {
+                        if (cb.Checked) { if (!SysLabOn(sx)) cb.Checked = false; }
+                        else if (!SysLabOff(sx)) cb.Checked = true;
+                    }
+                    finally { busy = false; }
+                    BeginInvoke(new Action(RefreshPage));
+                };
+                Full(lab, cb);
+                Full(lab, Sub(x.Desc));
+                Full(lab, Sub(I18n.T("지금: ") + Labs.Now(x) + (x.Reboot ? "  ·  " + I18n.T("다시 시작해야 적용") : "") + (x.Machine ? "  ·  " + I18n.T("관리자 권한 필요") : "")));
+            }
+            var all = Btn("모두 되돌리기");
+            all.Enabled = Labs.AnyBackup || LabItems.Any(x => Labs.On(x.id));
+            all.Click += (s, e) =>
+            {
+                if (!Dialogs.Confirm(this, "실험실이 바꾼 Windows 값을 모두 원래대로 되돌리고, 실험 기능을 모두 끕니다.", "모두 되돌리기", "취소")) return;
+                var fail = Labs.RevertAll(out bool needAdmin);
+                foreach (var x in LabItems) Kit.Set("lab." + x.id, false);
+                if (needAdmin) fail.Add(I18n.T("관리자 권한이 필요합니다."));
+                if (fail.Count > 0) Dialogs.Error(this, I18n.T("일부 값을 되돌리지 못했습니다:") + "\n" + string.Join("\n", fail));
+                else Dialogs.Info(this, Labs.SysLabs.Any(x => x.Reboot) ? "모두 되돌렸습니다. 일부는 다시 시작해야 적용됩니다." : "모두 되돌렸습니다.");
+                RefreshPage();
+            };
+            Full(lab, L.Row(all, L.Text(I18n.T("앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: storanow labs revert"), true)));
             f.Controls.Add(lab);
+        }
+
+        /// <summary>시스템 튜닝 켜기: 바꿀 값 · 문제 · 되돌리는 법을 보여 주고 '이해했고 켭니다' 를 눌러야 적용</summary>
+        bool SysLabOn(Labs.SysLab x)
+        {
+            string why = x.Blocked?.Invoke();
+            if (why != null) { Dialogs.Error(this, why); return false; }
+            if (x.Machine && !Kit.IsAdmin) { Dialogs.Error(this, "관리자 권한이 필요합니다."); return false; }
+            string vals = string.Join("\n", x.Vals.Select(v => { var r = Labs.Read(v); return "  " + v.Path + ":  " + (r.exists ? Labs.Hex(r.value) : I18n.T("없음")) + " → " + Labs.Hex(v.Value); }));
+            string text = "🧪 " + I18n.T(x.Name) + "\n\n"
+                + I18n.T("바꾸는 값:") + "\n" + vals + "\n\n"
+                + I18n.T("생길 수 있는 문제:") + "\n" + I18n.T(x.Risk) + "\n\n"
+                + I18n.T("되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: storanow labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.")
+                + (x.Reboot ? "\n\n" + I18n.T("다시 시작해야 적용됩니다.") : "");
+            if (!Dialogs.Confirm(this, text, "이해했고 켭니다", "취소", true, "시스템 설정 바꾸기")) return false;
+            try { Labs.Apply(x); }
+            catch (Exception ex) { Dialogs.Error(this, I18n.T("바꾸지 못했고, 원래 값으로 되돌렸습니다:") + "\n" + ex.Message); return false; }
+            Log(I18n.F("실험실: {0} 켬", I18n.T(x.Name)));
+            if (x.Reboot) Dialogs.Info(this, "적용했습니다. 다시 시작하면 효과가 납니다.");
+            return true;
+        }
+
+        bool SysLabOff(Labs.SysLab x)
+        {
+            if (x.Machine && !Kit.IsAdmin) { Dialogs.Error(this, "관리자 권한이 필요합니다."); return false; }
+            var fail = Labs.Revert(x);
+            if (fail.Count > 0) { Dialogs.Error(this, I18n.T("일부 값을 되돌리지 못했습니다:") + "\n" + string.Join("\n", fail)); return false; }
+            Log(I18n.F("실험실: {0} 끔 (원래 값으로 되돌림)", I18n.T(x.Name)));
+            if (x.Reboot) Dialogs.Info(this, "원래 값으로 되돌렸습니다. 다시 시작하면 완전히 돌아갑니다.");
+            return true;
         }
 
         static readonly (string id, string name, string desc, string risky)[] LabItems =
@@ -1114,6 +1222,7 @@ namespace StoraNow
             ("sysfiles", "시스템 큰 파일", "한눈에 페이지에 최대 절전 · 페이지 · 스왑 파일과 복원 지점 크기를 보여 주고, 최대 절전을 끄고 켤 수 있습니다.",
                 "이 기능은 Windows 설정(최대 절전)을 바꿀 수 있습니다. 바꾸기 전에 한 번 더 묻습니다.\n켤까요?"),
             ("autoscan", "열 때 정크 미리 검사", "앱을 열면 뒤에서 정크를 검사해 두어, 한눈에 페이지에 정리할 수 있는 크기가 바로 보입니다.", null),
+            ("diskhealth", "디스크 상태", "한눈에 페이지에 디스크마다 SSD/HDD · 건강 · 온도 · 수명 사용량 · 켜진 시간을 보여 줍니다 (읽기만 함).", null),
         };
 
         // DevShot 용: 예시 결과 채우기
