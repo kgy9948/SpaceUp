@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1 (2026-12-22) — 깜빡임 · 끊김 고침 · Flicker fixes
+- **페이지를 바꿀 때 깜빡이던 것 고침**: 예전에는 덜 그려진 화면이 최대 0.1초 동안 조각조각 보였습니다. 이제 다 그린 뒤 한 번에 바뀝니다
+- **창이 사라졌다 나타나지 않음**: 테마 · 언어 · 모니터 배율이 바뀔 때 새 창을 다 그린 뒤 바꿔 끼웁니다. 알림 영역에 있거나 최소화한 창은 저절로 튀어나오지 않고, 다른 프로그램(게임)을 쓰는 중이면 포커스를 가져오지 않으며, 최대화한 창은 그대로 최대화됩니다
+- 게임 전체 화면 전환처럼 배율이 잠깐 바뀔 때 여러 번 다시 그리지 않음 · 같은 페이지를 다시 그려도 보던 자리 유지
+
+---
+- **No more flicker when switching pages**: half-drawn pages used to show for up to 0.1 s; the new page now appears all at once
+- **The window no longer vanishes and comes back** when the theme, language or monitor scale changes. Hidden or minimized windows stay put, focus is not taken from the app or game you are using, and maximized windows stay maximized
+- Brief scale changes (a game going full screen) no longer redraw the window several times; refreshing a page keeps your scroll position
+
 ## 1.4.0 (2026-12-18) — 처음 설정 마법사 · First-run setup
 - **처음 설정 마법사**: 처음 켤 때 한 번 ① 모양 (테마 자동 · 심플 다크 · 심플 라이트, 언어 자동 · 한국어 · English) → ② 시작 · 업데이트 (자동 확인 · 닫을 때 자동 설치) → ③ 정리 방식 (휴지통으로 보내기, 안 쓰는 파일 기준 · 접근 시간, 중복 파일 남길 파일, 정크 정리 기본 항목) → ④ 제외할 폴더 → ⑤ 실험실 (실험 기능 · 시스템 튜닝은 원래의 경고 창을 그대로 거침) → ⑥ 요약
   - 단계마다 '건너뛰기' (그 단계는 바꾸지 않음) · '모두 건너뛰기', 마지막에 '시작하기'. 아무것도 고르지 않으면 설정 값을 하나도 쓰지 않음
