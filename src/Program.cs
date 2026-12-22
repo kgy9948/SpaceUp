@@ -17,6 +17,8 @@ namespace StoraNow
             {
                 Name = "StoraNow", Repo = "kgy9948/StoraNow", Brand = Color.FromArgb(0xF5, 0x9A, 0x12),
                 DescKo = "저장 공간 정리", DescEn = "Storage cleaner",
+                UpdateKo = "정리하던 결과 목록은 사라지니, 지울 파일을 고르는 중이라면 마친 뒤 업데이트하세요.",
+                UpdateEn = "Scan results are not kept, so finish choosing what to clean before you update.",
                 NeedsAdmin = true, ExtraThemes = false, Cli = true,
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
