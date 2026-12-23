@@ -26,14 +26,14 @@ namespace StoraNow
 
         public MainForm() : base(1100, 740)
         {
-            AddPage("home", "한눈에", "", BuildHome);
-            AddFillPage("junk", "정크 정리", "", BuildJunk);
-            AddFillPage("dupes", "중복 파일", "", BuildDupes);
-            AddFillPage("large", "큰 파일", "", BuildLarge);
-            AddFillPage("unused", "안 쓰는 파일", "", BuildUnused);
-            AddFillPage("empty", "빈 폴더", "", BuildEmpty);
-            AddFillPage("programs", "프로그램", "", BuildPrograms);
-            AddFillPage("map", "폴더 크기", "", BuildMap);
+            AddPage("home", "한눈에", "\uEDA2", BuildHome);
+            AddFillPage("junk", "정크 정리", "\uE74D", BuildJunk);
+            AddFillPage("dupes", "중복 파일", "\uE8C8", BuildDupes);
+            AddFillPage("large", "큰 파일", "\uE7B8", BuildLarge);
+            AddFillPage("unused", "안 쓰는 파일", "\uE81C", BuildUnused);
+            AddFillPage("empty", "빈 폴더", "\uE8B7", BuildEmpty);
+            AddFillPage("programs", "프로그램", "\uE71D", BuildPrograms);
+            AddFillPage("map", "폴더 크기", "\uEB05", BuildMap);
             ExtraSettings = BuildMoreSettings;
             AddSettingsPage();
             ApplyJunkSel();
@@ -235,7 +235,7 @@ namespace StoraNow
             if (histTotal > 0) Full(jc, Sub(I18n.F("지금까지 StoraNow 로 확보한 공간: {0}", Kit.Size(histTotal))));
             var go = Btn(_junkScanned ? "정크 정리 열기" : "지금 검사", BtnKind.Primary);
             go.Click += (s, e) => { ShowPage("junk"); if (!_junkScanned) ScanJunk(); };
-            Full(jc, go);
+            Full(jc, Actions(go));
             f.Controls.Add(jc);
             var more = new TCard("더 찾아보기");
             var b1 = Btn("중복 파일"); b1.Click += (s, e) => ShowPage("dupes");
@@ -742,7 +742,7 @@ namespace StoraNow
         {
             var t = T.Cur;
             var list = new TList();
-            list.Col("이름", 260).Col("크기", 90, 1).Col("마지막 사용", 100).Col("설치한 날", 100).Col("게시자", 170).Col("버전", 120);
+            list.Col("이름", 260).Col("크기", 90, 1).Col("마지막 사용", 118).Col("설치한 날", 118).Col("게시자", 170).Col("버전", 120);
             var page = ListPage("프로그램", "설치된 프로그램의 크기와 마지막으로 쓴 때(Prefetch 기록)를 보여 줍니다. 오래 안 쓴 큰 프로그램부터 정리해 보세요.", list, out var tools, out var status);
             var re = Btn("새로 고침");
             var un = Btn("제거");

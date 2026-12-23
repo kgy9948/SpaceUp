@@ -46,7 +46,7 @@ storanow labs [revert]                    (🧪 시스템 튜닝 상태 · 모�
 | LauncherNow 실행 버튼 | O |
 | LauncherNow 관리 · 업데이트 | O · O |
 | 앱 자체 자동 업데이트 | O |
-| 추가 테마 · 클로드 에디션 | X · X |
+| 추가 테마 · 클로드 에디션 | O · O |
 | CLI | O |
 
 ## 빌드
@@ -55,5 +55,7 @@ storanow labs [revert]                    (🧪 시스템 튜닝 상태 · 모�
 
 ## English
 StoraNow removes files that are safe to delete (temp files, caches, update leftovers, dumps, Windows.old), finds duplicates (recycle or merge as hard links), large and long-unused files and empty folders, shows program sizes with last use, and maps folder sizes. A first-run setup wizard (appearance, updates, cleanup options, excluded folders, Labs) can be reopened from Settings. Fast multi-threaded scanning, long path support, Windows 10/11, ~0.3 MB.
+
+Themes: Auto, Simple light/dark, Light Plus / Dark Plus with palettes you can make and share, and Claude Edition light/dark with its own layout.
 
 MIT License · NAMU.LABS

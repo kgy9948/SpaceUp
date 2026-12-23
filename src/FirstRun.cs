@@ -61,7 +61,7 @@ namespace StoraNow
             string sfx = en ? "-en" : "";
             try
             {
-                foreach (var th in new[] { "light", "dark" })
+                foreach (var th in new[] { "light", "dark", "claude-light" })
                 {
                     Kit.Set("theme", th); Kit.ApplyTheme();
                     for (int i = 0; i < Wizard.Steps.Length; i++)
@@ -176,7 +176,7 @@ namespace StoraNow
         public static readonly string[] Steps = { "모양", "시작 · 업데이트", "정리 방식", "제외할 폴더", "실험실", "준비 완료" };
         static readonly int[] DayOpts = { 90, 180, 365, 730, 1095 };
         static readonly string[] DayLabels = { "3개월 넘게", "6개월 넘게", "1년 넘게", "2년 넘게", "3년 넘게" };
-        static readonly string[] Themes = { "auto", "dark", "light" };
+        static readonly string[] Themes = { "auto", "dark", "light", "dark-plus", "light-plus", "claude-dark", "claude-light" };
         static readonly string[] Langs = { "auto", "ko", "en" };
 
         int _step;
@@ -227,7 +227,7 @@ namespace StoraNow
                 hint.Location = new Point(head.Width - T.Dpi(28) - hint.Width, T.Dpi(10));
             };
 
-            var foot = new Panel { Dock = DockStyle.Bottom, Height = T.Fh(62), BackColor = Kit.Mix(t.Window, TCard.CardFill, 0.6) };
+            var foot = new Panel { Dock = DockStyle.Bottom, Height = Math.Max(T.Fh(62), T.Ch(32) + T.Dpi(30)), BackColor = Kit.Mix(t.Window, TCard.CardFill, 0.6) };
             _all = new TButton("모두 건너뛰기", BtnKind.Ghost);
             _skip = new TButton("건너뛰기", BtnKind.Normal);
             _back = new TButton("이전", BtnKind.Normal);
