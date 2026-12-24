@@ -1,4 +1,4 @@
-# StoraNow 영어 표 (한국어<TAB>English). 공용 문구는 Kit/kit.i18n_en.tsv
+# SpaceUp 영어 표 (한국어<TAB>English). 공용 문구는 Kit/kit.i18n_en.tsv
 저장 공간 정리	Storage cleaner
 한눈에	Overview
 정크 정리	Junk cleanup
@@ -157,7 +157,7 @@ DISM 이 실패했습니다 (코드 {0}).	DISM failed (code {0}).
 기본은 마지막으로 고친 때만 봅니다. 백신 · 검색 색인이 파일을 읽을 때도 접근 시간이 바뀌어서, 켜면 거의 모든 파일이 최근에 쓴 것으로 보일 수 있습니다.	By default only the last modified time is used. Antivirus and search indexing also change access times, so with this on almost every file may look recently used.
 알 수 없는 명령: {0}	Unknown command: {0}
 취소했습니다.	Cancelled.
-사용법: storanow <명령> [옵션] [--json] [-q] [-y]	Usage: storanow <command> [options] [--json] [-q] [-y]
+사용법: spaceup <명령> [옵션] [--json] [-q] [-y]	Usage: spaceup <command> [options] [--json] [-q] [-y]
 드라이브별 사용량	Usage per drive
 정크 검사 (--clean: 정리, --all: 기본 해제 항목 포함)	Junk scan (--clean: clean, --all: include items that are off by default)
 오래 안 쓴 파일 (--access: 접근 시간도 따짐)	Files not used in a long time (--access: also use access time)
@@ -263,7 +263,7 @@ CSV 내보내기	Export CSV
 남길 파일: 고른 폴더 안의 것…	Keep: the one in a folder…
 이 폴더 안의 파일을 남깁니다	Files in this folder will be kept
 고른 폴더에 파일이 없는 묶음 {0}개는 선택하지 않았습니다.	{0} groups have no file in that folder and were left unselected.
-지금까지 StoraNow 로 확보한 공간: {0}	Space freed with StoraNow so far: {0}
+지금까지 SpaceUp 으로 확보한 공간: {0}	Space freed with SpaceUp so far: {0}
 검사에서 제외	Exclude from scans
 {0}\n이 폴더는 이제 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사에서 빠집니다. (설정 › 제외할 폴더)	{0}\nThis folder is now skipped by large file, unused file, duplicate and empty folder scans. (Settings › Excluded folders)
 제외할 폴더	Excluded folders
@@ -279,7 +279,7 @@ CSV 내보내기	Export CSV
 기록 지우기	Clear history
 정리 기록을 지웁니다. 지운 파일은 그대로이고, 기록만 없어집니다.	Clears the cleanup history. Only the record is removed; nothing else changes.
 검사에서 뺄 폴더 보기 · 더하기 · 빼기	List, add or remove folders excluded from scans
-사용법: storanow exclude [add|remove DIR]	Usage: storanow exclude [add|remove DIR]
+사용법: spaceup exclude [add|remove DIR]	Usage: spaceup exclude [add|remove DIR]
 제외할 폴더 {0}개	{0} excluded folders
 실험실	Labs
 실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.	Experimental features may be unstable, change or disappear without notice. Turn them off if something goes wrong.
@@ -321,7 +321,7 @@ Windows 폴더는 압축할 수 없습니다.	The Windows folder can't be compre
 폴더가 없습니다.	The folder doesn't exist.
 NTFS 드라이브에서만 압축할 수 있습니다.	Compression works only on NTFS drives.
 🧪 폴더 NTFS 압축 · 풀기 (실험실에서 켜야 함)	🧪 Compress or uncompress a folder with NTFS (turn on in Labs first)
-사용법: storanow compress <DIR> [--lzx] [--undo]	Usage: storanow compress <DIR> [--lzx] [--undo]
+사용법: spaceup compress <DIR> [--lzx] [--undo]	Usage: spaceup compress <DIR> [--lzx] [--undo]
 {0} 의 압축을 풀까요?	Uncompress {0}?
 {0} 를 압축할까요?	Compress {0}?
 실험 기능입니다. 앱의 설정 › 실험실에서 '{0}' 을(를) 먼저 켜세요.	This is an experimental feature. Turn on '{0}' in Settings › Labs first.
@@ -370,7 +370,7 @@ Windows 가 알려 주는 디스크 건강 · 온도 · 수명 (값은 장치마
 주의가 필요한 디스크가 있습니다. 중요한 파일을 먼저 다른 곳에 백업하세요.	A disk needs attention. Back up important files somewhere else first.
 NTFS 마지막 접근 시간 기록 끄기	Turn off NTFS last access time updates
 파일을 읽기만 해도 디스크에 쓰던 '마지막 접근 시간' 기록을 멈춰, 파일이 많은 폴더를 훑거나 여는 일이 빨라지고 디스크 쓰기가 줄어듭니다 (fsutil behavior set disablelastaccess 1 과 같음).	Stops writing the 'last access time' to disk every time a file is merely read, so browsing and scanning folders with many files gets faster and the disk gets fewer writes (same as fsutil behavior set disablelastaccess 1).
-'마지막으로 연 때' 를 보는 프로그램(백업 · 정리 도구, StoraNow 의 '접근 시간도 따지기' 기준)이 정확하지 않게 됩니다. 마지막 고친 시간은 그대로 기록됩니다.	Programs that look at 'last opened' (backup and cleanup tools, StoraNow's 'also consider access time' rule) become inaccurate. Last modified time is still recorded.
+'마지막으로 연 때' 를 보는 프로그램(백업 · 정리 도구, SpaceUp 의 '접근 시간도 따지기' 기준)이 정확하지 않게 됩니다. 마지막 고친 시간은 그대로 기록됩니다.	Programs that look at 'last opened' (backup and cleanup tools, SpaceUp's 'also consider access time' rule) become inaccurate. Last modified time is still recorded.
 NTFS 캐시 늘리기	Larger NTFS cache
 NTFS 가 폴더 · 파일 정보를 메모리에 더 많이 담아 두게 해, 파일이 아주 많은 드라이브를 훑을 때 빨라집니다 (fsutil behavior set memoryusage 2 와 같음).	Lets NTFS keep more folder and file information in memory, so scanning drives with very many files gets faster (same as fsutil behavior set memoryusage 2).
 커널 메모리를 조금 더 씁니다. 메모리가 8GB 보다 적은 PC 에서는 다른 프로그램이 느려질 수 있습니다.	Uses a bit more kernel memory. On PCs with less than 8 GB of RAM other programs may slow down.
@@ -382,7 +382,7 @@ Windows 저장 공간 센스를 켜서, 디스크 공간이 모자랄 때 앱이
 🧪 실험실 시스템 튜닝 상태 · 바꾼 Windows 값을 모두 원래대로 되돌리기	🧪 Labs system tuning status · restore every changed Windows value
 HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다시 실행하세요.	HKLM values need administrator rights. Run it again from an administrator terminal.
 바꾼 Windows 값을 모두 원래대로 되돌렸습니다. 일부는 다시 시작해야 적용됩니다.	All changed Windows values were restored. Some take effect after a restart.
-사용법: storanow labs [revert]	Usage: storanow labs [revert]
+사용법: spaceup labs [revert]	Usage: spaceup labs [revert]
 시스템 튜닝 — Windows 저장소 설정을 바꿉니다. 켤 때 원래 값을 저장해 두고, 끄면 정확히 그대로 되돌립니다.	System tuning — changes Windows storage settings. The original values are saved when you turn one on and restored exactly when you turn it off.
 (시스템)	(system)
 지금:	Now:
@@ -393,10 +393,10 @@ HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다�
 일부 값을 되돌리지 못했습니다:	Some values couldn't be restored:
 모두 되돌렸습니다. 일부는 다시 시작해야 적용됩니다.	Everything was restored. Some changes take effect after a restart.
 모두 되돌렸습니다.	Everything was restored.
-앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: storanow labs revert	Also restored automatically when the app is uninstalled. Command line: storanow labs revert
+앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: spaceup labs revert	Also restored automatically when the app is uninstalled. Command line: spaceup labs revert
 바꾸는 값:	Values changed:
 생길 수 있는 문제:	Possible problems:
-되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: storanow labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.	How to undo: turn this off, or Settings › Labs › Revert all (command line: storanow labs revert). The values from before the change are saved and restored exactly.
+되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: spaceup labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.	How to undo: turn this off, or Settings › Labs › Revert all (command line: spaceup labs revert). The values from before the change are saved and restored exactly.
 다시 시작해야 적용됩니다.	Takes effect after a restart.
 이해했고 켭니다	I understand, turn it on
 시스템 설정 바꾸기	Change system settings
@@ -411,7 +411,7 @@ HKLM 값은 관리자 권한이 필요합니다. 관리자 터미널에서 다�
 시작 · 업데이트	Startup & updates
 정리 방식	Cleanup options
 준비 완료	All set
-StoraNow 처음 설정	StoraNow first-run setup
+SpaceUp 처음 설정	SpaceUp first-run setup
 Tab · ↑↓ 이동   Space 켜기/끄기   Enter 다음   Esc 닫기	Tab · ↑↓ move   Space toggle   Enter next   Esc close
 모두 건너뛰기	Skip all
 건너뛰기	Skip
@@ -420,10 +420,10 @@ Tab · ↑↓ 이동   Space 켜기/끄기   Enter 다음   Esc 닫기	Tab · �
 일부 실험 기능은 Windows 를 다시 시작해야 적용됩니다.	Some experimental features take effect after you restart Windows.
 {0} / {1} 단계	Step {0} of {1}
 시작하기	Get started
-StoraNow 를 처음 켜셨네요. 몇 가지만 고르면 바로 쓸 수 있습니다. 모든 단계는 건너뛸 수 있고, 아무것도 고르지 않으면 지금 기본값 그대로입니다.	Welcome to StoraNow. Pick a few things and you're ready to go. Every step can be skipped, and if you don't choose anything the defaults stay as they are.
+SpaceUp 을 처음 켜셨네요. 몇 가지만 고르면 바로 쓸 수 있습니다. 모든 단계는 건너뛸 수 있고, 아무것도 고르지 않으면 지금 기본값 그대로입니다.	Welcome to SpaceUp. Pick a few things and you're ready to go. Every step can be skipped, and if you don't choose anything the defaults stay as they are.
 기본은 '자동' — Windows 의 밝은/어두운 모드를 따라갑니다	The default is 'Auto' — it follows Windows' light/dark mode
-StoraNow 는 필요할 때 여는 정리 도구라 Windows 와 함께 켜지거나 트레이에 남지 않습니다. 디스크 · 시스템 파일을 다루므로 켤 때마다 관리자 권한(UAC)을 묻습니다.	StoraNow is a cleanup tool you open when you need it, so it doesn't start with Windows or stay in the tray. Because it works with disks and system files, it asks for administrator rights (UAC) each time it opens.
-명령 줄에서도 쓸 수 있습니다: storanow help	It also works from the command line: storanow help
+SpaceUp 은 필요할 때 여는 정리 도구라 Windows 와 함께 켜지거나 트레이에 남지 않습니다. 디스크 · 시스템 파일을 다루므로 켤 때마다 관리자 권한(UAC)을 묻습니다.	SpaceUp is a cleanup tool you open when you need it, so it doesn't start with Windows or stay in the tray. Because it works with disks and system files, it asks for administrator rights (UAC) each time it opens.
+명령 줄에서도 쓸 수 있습니다: spaceup help	It also works from the command line: spaceup help
 기준	Threshold
 자동 선택 때 그룹마다 남길 파일	The file to keep in each group when auto-selecting
 남길 파일	File to keep

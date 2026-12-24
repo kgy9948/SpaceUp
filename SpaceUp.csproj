@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    StoraNow : 저장 공간 정리 (정크 · 중복 · 큰 파일 · 안 쓰는 파일 · 폴더 지도) + CLI
+    SpaceUp : 저장 공간 정리 (정크 · 중복 · 큰 파일 · 안 쓰는 파일 · 폴더 지도) + CLI
     .NET Framework 4.8 (Windows 10/11 기본 내장) → 런타임 설치 없이 실행.  빌드: dotnet build -c Release
   -->
   <PropertyGroup>
@@ -8,16 +8,16 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <AssemblyName>StoraNow</AssemblyName>
+    <AssemblyName>SpaceUp</AssemblyName>
     <RootNamespace>StoraNow</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.7.0</Version>
-    <Product>StoraNow</Product>
+    <Version>1.8.0</Version>
+    <Product>SpaceUp</Product>
     <Company>NAMU.LABS</Company>
-    <AssemblyTitle>StoraNow</AssemblyTitle>
+    <AssemblyTitle>SpaceUp</AssemblyTitle>
     <Description>Storage cleaner for Windows</Description>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>

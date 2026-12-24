@@ -169,7 +169,7 @@ namespace StoraNow
         /// <summary>목록을 CSV 로 저장하고 폴더 열기</summary>
         void SaveCsv(string name, string header, IEnumerable<string> lines)
         {
-            using (var sf = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "StoraNow-" + name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv" })
+            using (var sf = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "SpaceUp-" + name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv" })
             {
                 if (sf.ShowDialog(this) != DialogResult.OK) return;
                 try { File.WriteAllText(sf.FileName, header + "\r\n" + string.Join("\r\n", lines) + "\r\n", new System.Text.UTF8Encoding(true)); Kit.Reveal(sf.FileName); }
@@ -232,7 +232,7 @@ namespace StoraNow
             string sum = _junkScanned ? I18n.F("지울 수 있는 파일 {0} (선택한 항목 {1})", Kit.Size(_junk.Sum(c => c.Size)), Kit.Size(_junk.Where(c => c.Default).Sum(c => c.Size))) : I18n.T("아직 검사하지 않았습니다.");
             Full(jc, L.Text(sum));
             long histTotal = History().Sum(h => h.bytes);
-            if (histTotal > 0) Full(jc, Sub(I18n.F("지금까지 StoraNow 로 확보한 공간: {0}", Kit.Size(histTotal))));
+            if (histTotal > 0) Full(jc, Sub(I18n.F("지금까지 SpaceUp 으로 확보한 공간: {0}", Kit.Size(histTotal))));
             var go = Btn(_junkScanned ? "정크 정리 열기" : "지금 검사", BtnKind.Primary);
             go.Click += (s, e) => { ShowPage("junk"); if (!_junkScanned) ScanJunk(); };
             Full(jc, Actions(go));
@@ -997,7 +997,7 @@ namespace StoraNow
             export.Click += (s, e) =>
             {
                 var tr = Tree(_mapDir); var n = tr?.Get(_mapDir); if (n == null) return;
-                using (var sf = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "StoraNow-" + (Path.GetFileName(_mapDir.TrimEnd('\\')) is string fn && fn.Length > 0 ? fn : _mapDir.Substring(0, 1)) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv" })
+                using (var sf = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "SpaceUp-" + (Path.GetFileName(_mapDir.TrimEnd('\\')) is string fn && fn.Length > 0 ? fn : _mapDir.Substring(0, 1)) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv" })
                 {
                     if (sf.ShowDialog(this) != DialogResult.OK) return;
                     var sb = new System.Text.StringBuilder("\"Path\",\"Size\",\"Allocated\",\"Files\",\"Folders\",\"% of parent\",\"Change\",\"Last change\"\r\n");
@@ -1197,7 +1197,7 @@ namespace StoraNow
                 else Dialogs.Info(this, Labs.SysLabs.Any(x => x.Reboot) ? "모두 되돌렸습니다. 일부는 다시 시작해야 적용됩니다." : "모두 되돌렸습니다.");
                 RefreshPage();
             };
-            Full(lab, L.Row(all, L.Text(I18n.T("앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: storanow labs revert"), true)));
+            Full(lab, L.Row(all, L.Text(I18n.T("앱을 제거할 때도 자동으로 되돌립니다. 명령 줄: spaceup labs revert"), true)));
             f.Controls.Add(lab);
         }
 
@@ -1214,7 +1214,7 @@ namespace StoraNow
             string text = "🧪 " + I18n.T(x.Name) + "\n\n"
                 + I18n.T("바꾸는 값:") + "\n" + vals + "\n\n"
                 + I18n.T("생길 수 있는 문제:") + "\n" + I18n.T(x.Risk) + "\n\n"
-                + I18n.T("되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: storanow labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.")
+                + I18n.T("되돌리는 법: 이 칸을 끄거나 설정 › 실험실 › 모두 되돌리기 (명령 줄: spaceup labs revert). 바꾸기 전 값을 저장해 두었다가 정확히 그대로 되돌립니다.")
                 + (x.Reboot ? "\n\n" + I18n.T("다시 시작해야 적용됩니다.") : "");
             return Dialogs.Confirm(owner, text, "이해했고 켭니다", "취소", true, "시스템 설정 바꾸기");
         }

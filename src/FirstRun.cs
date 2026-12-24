@@ -205,7 +205,7 @@ namespace StoraNow
         {
             T.DpiScale = T.FormScale(this);
             var t = T.Cur;
-            Text = I18n.T("StoraNow 처음 설정");
+            Text = I18n.T("SpaceUp 처음 설정");
             ShowMinMax = false; MinimizeBox = MaximizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
             KeyPreview = true;
@@ -424,7 +424,7 @@ namespace StoraNow
         // ① 모양
         void BuildLook()
         {
-            Para("StoraNow 를 처음 켜셨네요. 몇 가지만 고르면 바로 쓸 수 있습니다. 모든 단계는 건너뛸 수 있고, 아무것도 고르지 않으면 지금 기본값 그대로입니다.");
+            Para("SpaceUp 을 처음 켜셨네요. 몇 가지만 고르면 바로 쓸 수 있습니다. 모든 단계는 건너뛸 수 있고, 아무것도 고르지 않으면 지금 기본값 그대로입니다.");
             var th = Card("테마", "기본은 '자동' — Windows 의 밝은/어두운 모드를 따라갑니다");
             for (int i = 0; i < Themes.Length; i++) { string k = Themes[i]; Check(th, Kit.ThemeLabel(k), _theme == k, on => { if (on) _theme = k; }, null, true, "theme"); }
             var lg = Card("언어", "English is available too");
@@ -436,8 +436,8 @@ namespace StoraNow
         void BuildStart()
         {
             var st = Card("시작");
-            KitForm.Full(st, Sub("StoraNow 는 필요할 때 여는 정리 도구라 Windows 와 함께 켜지거나 트레이에 남지 않습니다. 디스크 · 시스템 파일을 다루므로 켤 때마다 관리자 권한(UAC)을 묻습니다."));
-            KitForm.Full(st, Sub("명령 줄에서도 쓸 수 있습니다: storanow help"));
+            KitForm.Full(st, Sub("SpaceUp 은 필요할 때 여는 정리 도구라 Windows 와 함께 켜지거나 트레이에 남지 않습니다. 디스크 · 시스템 파일을 다루므로 켤 때마다 관리자 권한(UAC)을 묻습니다."));
+            KitForm.Full(st, Sub("명령 줄에서도 쓸 수 있습니다: spaceup help"));
             var up = Card("업데이트", "GitHub 릴리스에서 새 버전을 확인합니다");
             Check(up, "자동으로 확인 (하루 한 번)", _upAuto, v => _upAuto = v);
             Check(up, "받아 둔 새 버전을 창을 닫을 때 자동 설치", _upInst, v => _upInst = v);

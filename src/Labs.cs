@@ -8,7 +8,7 @@
 //      lastaccess   : NTFS 마지막 접근 시간 기록 끄기 (HKLM … FileSystem\NtfsDisableLastAccessUpdate)
 //      ntfsmem      : NTFS 메타데이터 캐시 늘리기 (HKLM … FileSystem\NtfsMemoryUsage)
 //      storagesense : 저장 공간 센스로 임시 파일만 자동 정리 (HKCU … StorageSense\Parameters\StoragePolicy)
-//    되돌리기 경로: 칸 끄기 · 설정 › 실험실 › 모두 되돌리기 · CLI `storanow labs revert` · 제거 때 `--labs-revert` (setup.ini cleanup.exec)
+//    되돌리기 경로: 칸 끄기 · 설정 › 실험실 › 모두 되돌리기 · CLI `spaceup labs revert` · 제거 때 `--labs-revert` (setup.ini cleanup.exec)
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -249,7 +249,7 @@ namespace StoraNow
             {
                 Id = "lastaccess", Name = "NTFS 마지막 접근 시간 기록 끄기", Machine = true, Reboot = true,
                 Desc = "파일을 읽기만 해도 디스크에 쓰던 '마지막 접근 시간' 기록을 멈춰, 파일이 많은 폴더를 훑거나 여는 일이 빨라지고 디스크 쓰기가 줄어듭니다 (fsutil behavior set disablelastaccess 1 과 같음).",
-                Risk = "'마지막으로 연 때' 를 보는 프로그램(백업 · 정리 도구, StoraNow 의 '접근 시간도 따지기' 기준)이 정확하지 않게 됩니다. 마지막 고친 시간은 그대로 기록됩니다.",
+                Risk = "'마지막으로 연 때' 를 보는 프로그램(백업 · 정리 도구, SpaceUp 의 '접근 시간도 따지기' 기준)이 정확하지 않게 됩니다. 마지막 고친 시간은 그대로 기록됩니다.",
                 Vals = new[] { new RegVal { Machine = true, Key = FsKey, Name = "NtfsDisableLastAccessUpdate", Value = unchecked((int)0x80000001) } },
             },
             new SysLab

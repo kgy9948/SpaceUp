@@ -209,7 +209,7 @@ namespace StoraNow
             foreach (var o in others)
             {
                 if (!string.Equals(Path.GetPathRoot(o), Path.GetPathRoot(keep), StringComparison.OrdinalIgnoreCase)) continue;
-                string tmp = o + ".storanow-tmp";
+                string tmp = o + ".spaceup-tmp";
                 try
                 {
                     File.Move(o, tmp);

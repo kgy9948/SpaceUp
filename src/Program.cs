@@ -15,7 +15,7 @@ namespace StoraNow
         {
             Kit.Meta = new AppMeta
             {
-                Name = "StoraNow", Repo = "kgy9948/StoraNow", Brand = Color.FromArgb(0xF5, 0x9A, 0x12),
+                Name = "SpaceUp", OldNames = new[] { "StoraNow" }, Repo = "kgy9948/SpaceUp", Brand = Color.FromArgb(0x2C, 0x7A, 0x2E), BrandDark = Color.FromArgb(0x3E, 0xAB, 0x40),
                 DescKo = "저장 공간 정리", DescEn = "Storage cleaner",
                 UpdateKo = "정리하던 결과 목록은 사라지니, 지울 파일을 고르는 중이라면 마친 뒤 업데이트하세요.",
                 UpdateEn = "Scan results are not kept, so finish choosing what to clean before you update.",
@@ -71,7 +71,8 @@ namespace StoraNow
                     case "similar": return SimilarCmd(a, cts.Token);
                     case "compress": return CompressCmd(a, cts.Token);
                     case "labs": return LabsCmd(a);
-                    case "version": Cli.Out("StoraNow " + Kit.Version); return 0;
+                    case "update": return Updater.Command(a);
+                    case "version": Cli.Out("SpaceUp " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
                 }
@@ -82,9 +83,9 @@ namespace StoraNow
 
         static void Help()
         {
-            Cli.Out("StoraNow " + Kit.Version + " — " + I18n.T("저장 공간 정리"));
+            Cli.Out("SpaceUp " + Kit.Version + " — " + I18n.T("저장 공간 정리"));
             Cli.Out("");
-            Cli.Out(I18n.T("사용법: storanow <명령> [옵션] [--json] [-q] [-y]"));
+            Cli.Out(I18n.T("사용법: spaceup <명령> [옵션] [--json] [-q] [-y]"));
             Cli.Out("");
             foreach (var (u, d) in new[] {
                 ("drives", "드라이브별 사용량"),
@@ -190,7 +191,7 @@ namespace StoraNow
                 if (a[0] == "add") Finder.SetExclusions(Finder.Exclusions.Concat(new[] { d }));
                 else Finder.SetExclusions(Finder.Exclusions.Where(x => !x.Equals(d, StringComparison.OrdinalIgnoreCase)));
             }
-            else if (a.Count > 0) { Cli.Err(I18n.T("사용법: storanow exclude [add|remove DIR]")); return 2; }
+            else if (a.Count > 0) { Cli.Err(I18n.T("사용법: spaceup exclude [add|remove DIR]")); return 2; }
             if (Cli.Json) { Cli.JsonOut(Finder.Exclusions.Cast<object>().ToList()); return 0; }
             foreach (var x in Finder.Exclusions) Cli.Out(x);
             Cli.Out(I18n.F("제외할 폴더 {0}개", Finder.Exclusions.Length));
@@ -209,7 +210,7 @@ namespace StoraNow
                 Cli.Out(I18n.T("바꾼 Windows 값을 모두 원래대로 되돌렸습니다. 일부는 다시 시작해야 적용됩니다."));
                 return 0;
             }
-            if (a.Count > 0) { Cli.Err(I18n.T("사용법: storanow labs [revert]")); return 2; }
+            if (a.Count > 0) { Cli.Err(I18n.T("사용법: spaceup labs [revert]")); return 2; }
             if (Cli.Json)
             {
                 Cli.JsonOut(Labs.SysLabs.Select(x => (object)new Dictionary<string, object> { ["id"] = x.Id, ["on"] = Labs.On(x.Id), ["backup"] = Labs.HasBackup(x), ["now"] = Labs.Now(x) }).ToList());
@@ -259,7 +260,7 @@ namespace StoraNow
         {
             if (LabOff("compress", "폴더 NTFS 압축")) return 3;
             bool lzx = Cli.Flag(a, "--lzx"), undo = Cli.Flag(a, "--undo");
-            if (a.Count == 0) { Cli.Err(I18n.T("사용법: storanow compress <DIR> [--lzx] [--undo]")); return 2; }
+            if (a.Count == 0) { Cli.Err(I18n.T("사용법: spaceup compress <DIR> [--lzx] [--undo]")); return 2; }
             string dir = Path.GetFullPath(a[0]);
             var why = Labs.CompressBlocked(dir);
             if (why != null) { Cli.Err(I18n.T(why)); return 2; }
