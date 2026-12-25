@@ -27,17 +27,20 @@ namespace StoraNow
     public static class Junk
     {
         static string E(string v) => Environment.ExpandEnvironmentVariables(v);
-        static string LA => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        static string RA => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        static string PD => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        static string Win => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        // 시험 폴더(Safe.TestRoot)가 정해져 있으면 모든 위치가 그 안의 가짜 폴더
+        static string At(Environment.SpecialFolder f, string test) => Safe.TestRoot != null ? Path.Combine(Safe.TestRoot, test) : Environment.GetFolderPath(f);
+        static string LA => At(Environment.SpecialFolder.LocalApplicationData, @"Users\tester\AppData\Local");
+        static string RA => At(Environment.SpecialFolder.ApplicationData, @"Users\tester\AppData\Roaming");
+        static string PD => At(Environment.SpecialFolder.CommonApplicationData, "ProgramData");
+        static string Win => At(Environment.SpecialFolder.Windows, "Windows");
+        static string Me => At(Environment.SpecialFolder.UserProfile, @"Users\tester");
 
         /// <summary>모든 사용자 프로필의 로컬 앱 데이터 (관리자일 때) — 아니면 나만</summary>
         static IEnumerable<string> Profiles(string sub, bool roaming = false)
         {
             var mine = Path.Combine(roaming ? RA : LA, sub);
-            if (!Kit.IsAdmin) { yield return mine; yield break; }
-            string users = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            if (!Kit.IsAdmin || Safe.TestRoot != null) { yield return mine; yield break; }
+            string users = Path.GetDirectoryName(Me);
             string[] ps; try { ps = Directory.GetDirectories(users); } catch { ps = new string[0]; }
             foreach (var p in ps)
             {
@@ -88,8 +91,8 @@ namespace StoraNow
             new JunkCat { Id = "browser", Group = "앱 캐시", Name = "브라우저 캐시", Desc = "Chrome · Edge · Brave · Whale · Opera · Vivaldi · Firefox 의 캐시 (로그인 · 방문 기록은 그대로)", Default = true, Dirs = BrowserCaches },
             new JunkCat { Id = "apps", Group = "앱 캐시", Name = "앱 캐시", Desc = "Discord · Slack · Teams · VS Code · Notion · Spotify 의 캐시", Default = true, Dirs = AppCaches },
             new JunkCat { Id = "shader", Group = "앱 캐시", Name = "그래픽 셰이더 캐시", Desc = "DirectX · NVIDIA · AMD · Intel 셰이더 캐시 (게임 첫 실행이 잠깐 느려질 수 있음)", Default = false, Dirs = () => Profiles("D3DSCache").Concat(Profiles(@"NVIDIA\DXCache")).Concat(Profiles(@"NVIDIA\GLCache")).Concat(Profiles(@"AMD\DxCache")).Concat(Profiles(@"AMD\DxcCache")).Concat(Profiles(@"AMD\VkCache")).Concat(Profiles(@"Intel\ShaderCache")).Concat(new[] { Path.Combine(PD, @"NVIDIA Corporation\NV_Cache") }) },
-            new JunkCat { Id = "dev", Group = "개발", Name = "개발 도구 캐시", Desc = "npm · pip · NuGet http · yarn · Gradle 받은 파일 캐시 (다시 받아짐)", Default = false, Dirs = () => Profiles("npm-cache").Concat(Profiles(@"pip\Cache")).Concat(Profiles(@"NuGet\v3-cache")).Concat(Profiles(@"Yarn\Cache")).Concat(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".gradle\caches") }) },
-            new JunkCat { Id = "winold", Group = "덤프", Name = "이전 Windows 설치 (Windows.old)", Desc = "Windows 업그레이드 전 설치본 — 지우면 이전 버전으로 되돌릴 수 없음", Default = false, NeedsAdmin = true, Special = true, Dirs = () => new[] { Path.Combine(Path.GetPathRoot(Win), "Windows.old") } },
+            new JunkCat { Id = "dev", Group = "개발", Name = "개발 도구 캐시", Desc = "npm · pip · NuGet http · yarn · Gradle 받은 파일 캐시 (다시 받아짐)", Default = false, Dirs = () => Profiles("npm-cache").Concat(Profiles(@"pip\Cache")).Concat(Profiles(@"NuGet\v3-cache")).Concat(Profiles(@"Yarn\Cache")).Concat(new[] { Path.Combine(Me, @".gradle\caches") }) },
+            new JunkCat { Id = "winold", Group = "덤프", Name = "이전 Windows 설치 (Windows.old)", Desc = "Windows 업그레이드 전 설치본 — 지우면 이전 버전으로 되돌릴 수 없음", Default = false, NeedsAdmin = true, Special = true, Dirs = () => new[] { Path.Combine(Path.GetDirectoryName(Win), "Windows.old") } },
         };
 
         // ── 휴지통 ──
@@ -102,6 +105,7 @@ namespace StoraNow
             c.Size = 0; c.Count = 0; c.Items.Clear(); c.Note = null;
             if (c.Id == "recycle")
             {
+                if (Safe.TestRoot != null) return;
                 var q = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
                 if (SHQueryRecycleBin(null, ref q) == 0) { c.Size = q.i64Size; c.Count = (int)q.i64NumItems; }
                 return;
@@ -117,15 +121,20 @@ namespace StoraNow
             {
                 if (c.MinAgeDays > 0 && e.Write > cut) return;
                 if (c.Filter != null && !c.Filter(e)) return;
+                if (Safe.IsCloud(e.Attr)) return;
                 Interlocked.Add(ref size, e.Size); Interlocked.Increment(ref count); items.Add(e.Path);
             }, ct);
             c.Size = size; c.Count = count; c.Items = items.ToList();
             if (c.Id == "winold") { c.Items = dirs; }
         }
 
-        /// <summary>정리. 지운 크기 · 건너뛴 개수(사용 중 · 권한 없음)</summary>
-        public static (long freed, int skipped) Clean(JunkCat c, CancellationToken ct, Action<string> progress = null)
+        /// <summary>되돌림 상자에 담을 수 없는 항목 (휴지통 비우기 · Windows.old)</summary>
+        public static bool Boxable(JunkCat c) => !c.Special;
+
+        /// <summary>정리. 지운 크기 · 건너뛴 개수(사용 중 · 권한 없음). box = 지우지 않고 되돌림 상자에 담음</summary>
+        public static (long freed, int skipped) Clean(JunkCat c, CancellationToken ct, Action<string> progress = null, bool box = false)
         {
+            if (c.Special && Safe.TestRoot != null) throw new InvalidOperationException("시험 중에는 할 수 없음: " + c.Id);
             if (c.Id == "recycle")
             {
                 long before = c.Size;
@@ -133,18 +142,22 @@ namespace StoraNow
                 return (before, 0);
             }
             if (c.Id == "winold") return CleanWindowsOld(c);
-            long freed = 0; int skipped = 0;
+            // 검사한 뒤에 다시 쓰인 파일은 건드리지 않음 (나이 기준이 있는 항목)
+            long cut = c.MinAgeDays > 0 ? DateTime.Now.AddDays(-c.MinAgeDays).ToFileTimeUtc() : long.MaxValue;
+            if (box)
+            {
+                // 비게 된 폴더는 그대로 둠: 되돌릴 때 폴더 권한까지 원래 그대로이게
+                var r = UndoBox.Put(c.Items, I18n.T("정크 정리") + " · " + I18n.T(c.Name), UndoBox.Days, ct, (p, m) => progress?.Invoke(m), (p, s) => s.Write <= cut);
+                return (r.Bytes, r.FailCount);
+            }
+            long freed = 0; int skipped = 0; var stray = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var f in c.Items)
             {
                 if (ct.IsCancellationRequested) break;
-                try
-                {
-                    var fi = new FileInfo(f.Length >= 248 ? @"\\?\" + f : f);
-                    long len = fi.Length;
-                    if ((fi.Attributes & FileAttributes.ReadOnly) != 0) fi.Attributes &= ~FileAttributes.ReadOnly;
-                    fi.Delete(); freed += len;
-                }
-                catch { skipped++; }
+                Safe.Guard(f);
+                if (!Safe.TryStat(f, out var s) || s.IsDir || s.Write > cut || Safe.IsCloud(s.Attr) || Safe.Strayed(f, stray)) { skipped++; continue; }
+                if ((s.Attr & FileAttributes.ReadOnly) != 0) Safe.SetAttr(f, s.Attr & ~FileAttributes.ReadOnly);
+                if (Safe.DeleteFile(Safe.Long(f))) freed += s.Size; else skipped++;
             }
             // 비게 된 하위 폴더 정리 (폴더 자체는 남김)
             foreach (var d in c.Dirs().Where(Directory.Exists)) RemoveEmptyChildren(d);

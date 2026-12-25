@@ -60,10 +60,41 @@ namespace StoraNow
             finally { FindClose(h); }
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string n, uint access, uint share, IntPtr sa, uint disp, uint flags, IntPtr t);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern unsafe bool GetFileInformationByHandleEx(IntPtr h, int cls, byte* buf, int size);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        /// <summary>폴더 하나의 크기 합 · 파일 수만 (이름 글자를 만들지 않아 List 보다 몇 배 가벼움). buf 는 64KB. 안 되는 곳은 List 로</summary>
+        internal static unsafe void Sum(string dir, List<string> subdirs, byte[] buf, ref long size, ref int files)
+        {
+            var h = CreateFile(Long(dir), 1 /*LIST_DIRECTORY*/, 7, IntPtr.Zero, 3, 0x02000000 /*BACKUP_SEMANTICS*/, IntPtr.Zero);
+            if (h == Invalid) return;
+            long sz = 0; int n = 0; bool any = false;
+            try
+            {
+                fixed (byte* b = buf)
+                    while (GetFileInformationByHandleEx(h, 14 /*FileFullDirectoryInfo*/, b, buf.Length))
+                    {
+                        any = true;
+                        for (byte* p = b; ; p += *(int*)p)
+                        {
+                            uint at = *(uint*)(p + 56); int len = *(int*)(p + 60) / 2; char* nm = (char*)(p + 68);
+                            if ((at & 0x10) == 0) { sz += *(long*)(p + 40); n++; }
+                            else if ((at & 0x400) == 0) { bool dots = true; for (int i = 0; i < len && dots; i++) dots = nm[i] == '.'; if (!dots) subdirs.Add(Path.Combine(dir, new string(nm, 0, len))); }
+                            if (*(int*)p == 0) break;
+                        }
+                    }
+            }
+            finally { CloseHandle(h); }
+            if (any) { size += sz; files += n; return; }
+            long s2 = 0; int n2 = 0; List(dir, subdirs, e => { s2 += e.Size; n2++; }); size += s2; files += n2;
+        }
+
         /// <summary>폴더 전체를 병렬로 훑기. file 은 여러 스레드에서 불림. skipDir(경로) 가 true 면 그 폴더는 건너뜀</summary>
         public static void Walk(IEnumerable<string> roots, Action<FEntry> file, CancellationToken ct, Func<string, bool> skipDir = null, Action<string> onDir = null)
         {
-            var q = new ConcurrentStack<string>(roots.Where(Directory.Exists));
+            var from = roots.Where(Directory.Exists).ToList();
+            foreach (var r in from) Safe.KnowRoot(r);
+            var q = new ConcurrentStack<string>(from);
             int busy = 0;
             int n = Math.Max(2, Math.Min(16, Environment.ProcessorCount));
             var tasks = new Task[n];
@@ -233,11 +264,66 @@ namespace StoraNow
             string f = Path.Combine(Dir, Key(t.Root) + "_" + t.Scanned.ToString("yyyyMMdd-HHmmss") + ".tsv.gz");
             using (var fs = File.Create(f)) using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionLevel.Fastest)) using (var w = new StreamWriter(gz, new System.Text.UTF8Encoding(false)))
             {
-                w.WriteLine("#root\t" + t.Root);
+                w.WriteLine("#root\t" + t.Root); w.WriteLine(SpaceLine(t.Root));
                 foreach (var n in t.Map.Values) if (n.Size >= 1 << 20 || n.Parent == null) w.WriteLine(n.Path + "\t" + n.Size + "\t" + n.Files);
             }
-            // 위치마다 최근 8개만
-            foreach (var old in List(t.Root).Skip(8)) try { File.Delete(old.File); } catch { }
+            Thin(t.Root);
+        }
+        /// <summary>기록할 때의 드라이브 전체 · 남은 공간 (예전 버전은 # 줄을 건너뜀)</summary>
+        internal static string SpaceLine(string root)
+        {
+            try { var d = new DriveInfo(Path.GetPathRoot(root)); return "#space\t" + d.TotalSize + "\t" + d.AvailableFreeSpace; } catch { return "#space\t0\t0"; }
+        }
+        internal static string NewFile(string root, DateTime at) { Directory.CreateDirectory(Dir); return Path.Combine(Dir, Key(root) + "_" + at.ToString("yyyyMMdd-HHmmss") + ".tsv.gz"); }
+        /// <summary>오래된 기록 솎기: 최근 8개 + 3주 동안은 하루 하나 + 26주 동안은 일주일 하나</summary>
+        internal static void Thin(string root) { foreach (var old in Drop(List(root), DateTime.Now)) try { File.Delete(old.File); } catch { } }
+        internal static List<Info> Drop(List<Info> list, DateTime now)
+        {
+            var days = new HashSet<DateTime>(); var weeks = new HashSet<int>(); var res = new List<Info>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                double age = (now - list[i].At).TotalDays; int week = (int)(list[i].At.Date.Ticks / TimeSpan.TicksPerDay / 7);
+                bool day = days.Add(list[i].At.Date), wk = weeks.Add(week);   // 최근 것부터 보므로 그날 · 그 주의 마지막 기록
+                if (i < 8 || day && age <= 21 || wk && age <= 183) continue;
+                res.Add(list[i]);
+            }
+            return res;
+        }
+        /// <summary>'지난주와 비교' 에 쓸 두 기록: 가장 새것과, 그보다 7일 전에 가장 가까운 것 (하루는 넘게 떨어진 것만). 없으면 null</summary>
+        public static Info WeekBefore(List<Info> list, Info now)
+        {
+            if (now == null) return null;
+            return list.Where(i => (now.At - i.At).TotalHours >= 20).OrderBy(i => Math.Abs((now.At - i.At).TotalDays - 7)).FirstOrDefault();
+        }
+        /// <summary>기록이 있는 위치들 (최근에 훑은 것부터)</summary>
+        public static List<Info> Latest()
+        {
+            var res = new List<Info>(); if (!Directory.Exists(Dir)) return res;
+            foreach (var g in Directory.GetFiles(Dir, "*_*.tsv.gz").GroupBy(f => Path.GetFileName(f).Split('_')[0]))
+            {
+                string f = g.OrderByDescending(x => x, StringComparer.Ordinal).First();
+                try
+                {
+                    using (var fs = File.OpenRead(f)) using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionMode.Decompress)) using (var r = new StreamReader(gz))
+                    {
+                        var l = r.ReadLine(); if (l == null || !l.StartsWith("#root\t")) continue;
+                        var i = List(l.Substring(6)).FirstOrDefault(); if (i != null) res.Add(i);
+                    }
+                }
+                catch { }
+            }
+            return res.OrderByDescending(x => x.At).ToList();
+        }
+        /// <summary>기록할 때의 드라이브 전체 · 남은 공간 (1.8.0 까지의 기록에는 없음 → 0, 0)</summary>
+        public static (long total, long free) Space(Info i)
+        {
+            try
+            {
+                using (var fs = File.OpenRead(i.File)) using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionMode.Decompress)) using (var r = new StreamReader(gz))
+                { r.ReadLine(); var p = (r.ReadLine() ?? "").Split('\t'); if (p[0] == "#space" && p.Length > 2) return (long.Parse(p[1]), long.Parse(p[2])); }
+            }
+            catch { }
+            return (0, 0);
         }
 
         /// <summary>이 위치의 스냅숏 (최근 것부터)</summary>

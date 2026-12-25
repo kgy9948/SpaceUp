@@ -68,6 +68,9 @@ namespace StoraNow
                     case "programs": return ProgramsCmd();
                     case "empty": return EmptyCmd(a, cts.Token);
                     case "exclude": return ExcludeCmd(a);
+                    case "undo": return UndoCmd(a, cts.Token);
+                    case "grow": return GrowCmd(a, cts.Token);
+                    case "guard": return GuardCmd(a, cts.Token);
                     case "similar": return SimilarCmd(a, cts.Token);
                     case "compress": return CompressCmd(a, cts.Token);
                     case "labs": return LabsCmd(a);
@@ -89,16 +92,19 @@ namespace StoraNow
             Cli.Out("");
             foreach (var (u, d) in new[] {
                 ("drives", "드라이브별 사용량"),
-                ("junk [--clean] [--only a,b] [--all]", "정크 검사 (--clean: 정리, --all: 기본 해제 항목 포함)"),
+                ("junk [--clean] [--only a,b] [--all] [--box]", "정크 검사 (--clean: 정리, --all: 기본 해제 항목 포함, --box: 지우지 않고 되돌림 상자에 담기)"),
                 ("large [DIR…] [--min 100M] [--top 50]", "큰 파일"),
                 ("unused [DIR…] [--days 365] [--min 10M] [--access]", "오래 안 쓴 파일 (--access: 접근 시간도 따짐)"),
                 ("dupes [DIR…] [--min 1M]", "중복 파일 묶음"),
                 ("size <DIR> [--top 20]", "하위 폴더 크기"),
                 ("tree <DIR> [--depth 2] [--min 100M] [--compare] [--types] [--files 20]", "폴더 나무 (할당 크기 · 폴더 수 · 예전 스냅숏과 비교 · 파일 종류 · 큰 파일)"),
                 ("programs", "설치된 프로그램 크기 · 마지막 사용"),
-                ("empty [폴더...] [--delete]", "빈 폴더 찾기 (--delete: 휴지통으로)"),
+                ("empty [폴더...] [--delete] [--box]", "빈 폴더 찾기 (--delete: 휴지통으로, --box: 되돌림 상자로)"),
+                ("undo [restore|purge|keep ID] [--to DIR]", "되돌림 상자 보기 · 되돌리기 (--to: 다른 폴더에 꺼내기) · 완전히 지우기 · 더 두기"),
+                ("grow [DIR] [--record]", "지난주 기록과 비교해 늘어난 폴더 (--record: 먼저 지금 크기를 기록)"),
+                ("guard [add DIR --limit 20G --why \"...\" | remove DIR | check]", "폴더 지킴이: 한도와 까닭 (check: 다시 재고, 넘은 폴더가 있으면 종료 코드 3)"),
                 ("exclude [add|remove DIR]", "검사에서 뺄 폴더 보기 · 더하기 · 빼기"),
-                ("similar [DIR…] [--dist 6]", "🧪 비슷한 사진 묶음 (실험실에서 켜야 함)"),
+                ("similar [DIR…] [--dist 6]", "닮은 사진 묶음과 추천 한 장 (지우지 않음)"),
                 ("compress <DIR> [--lzx] [--undo]", "🧪 폴더 NTFS 압축 · 풀기 (실험실에서 켜야 함)"),
                 ("labs [revert]", "🧪 실험실 시스템 튜닝 상태 · 바꾼 Windows 값을 모두 원래대로 되돌리기") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
@@ -118,7 +124,7 @@ namespace StoraNow
 
         static int JunkCmd(List<string> a, CancellationToken ct)
         {
-            bool clean = Cli.Flag(a, "--clean"), all = Cli.Flag(a, "--all");
+            bool clean = Cli.Flag(a, "--clean"), all = Cli.Flag(a, "--all"), box = Cli.Flag(a, "--box");
             string only = Cli.Opt(a, "--only");
             var cats = Junk.All();
             if (only != null) { var ids = new HashSet<string>(only.Split(',').Select(x => x.Trim()), StringComparer.OrdinalIgnoreCase); cats = cats.Where(c => ids.Contains(c.Id)).ToList(); }
@@ -132,15 +138,18 @@ namespace StoraNow
                 Cli.Out(I18n.F("합계 {0} · 정리하려면 --clean", Kit.Size(cats.Sum(c => c.Size))));
                 return 0;
             }
-            if (!Cli.Confirm(I18n.F("{0} 를 정리할까요?", Kit.Size(cats.Sum(c => c.Size))))) return 1;
+            if (box) foreach (var c in cats.Where(c => !Junk.Boxable(c))) Cli.Err(I18n.F("{0}: 되돌림 상자에 담을 수 없어 건너뜀", I18n.T(c.Name)));
+            if (box) cats = cats.Where(Junk.Boxable).ToList();
+            if (!Cli.Confirm(I18n.F(box ? "{0} 를 되돌림 상자에 담을까요?" : "{0} 를 정리할까요?", Kit.Size(cats.Sum(c => c.Size))))) return 1;
             long freed = 0; int skipped = 0;
             foreach (var c in cats.Where(c => c.Size > 0 || c.Count > 0))
             {
                 if (c.NeedsAdmin && !Kit.IsAdmin) { Cli.Err(I18n.F("{0}: 관리자 권한이 없어 건너뜀", I18n.T(c.Name))); continue; }
                 Cli.Progress(I18n.T(c.Name));
-                var r = Junk.Clean(c, ct); freed += r.freed; skipped += r.skipped;
+                var r = Junk.Clean(c, ct, null, box); freed += r.freed; skipped += r.skipped;
             }
             Cli.ProgressEnd();
+            if (box) { if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["freed"] = 0, ["boxed"] = freed, ["skipped"] = skipped }); else Cli.Out(I18n.F("{0} 를 되돌림 상자에 담음 · 건너뜀 {1}개", Kit.Size(freed), skipped)); return 0; }
             if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["freed"] = freed, ["skipped"] = skipped });
             else Cli.Out(I18n.F("{0} 확보 · 건너뜀 {1}개", Kit.Size(freed), skipped));
             return 0;
@@ -167,7 +176,7 @@ namespace StoraNow
         /// <summary>빈 폴더 찾기 · --delete 면 휴지통으로</summary>
         static int EmptyCmd(List<string> a, CancellationToken ct)
         {
-            bool del = Cli.Flag(a, "--delete");
+            bool del = Cli.Flag(a, "--delete"), box = Cli.Flag(a, "--box"); if (box) del = true;
             var roots = Roots(a);
             int seen = 0;
             var res = Finder.EmptyDirs(roots, ct, d => { if ((Interlocked.Increment(ref seen) & 255) == 0) Cli.Progress(d); });
@@ -176,8 +185,8 @@ namespace StoraNow
             foreach (var e in res) Cli.Out(e.path + (e.subdirs > 0 ? "  (+" + e.subdirs + ")" : ""));
             Cli.Out(I18n.F("빈 폴더 {0}개", res.Count));
             if (!del || res.Count == 0) return 0;
-            if (!Cli.Confirm(I18n.F("빈 폴더 {0}개를 휴지통으로 보낼까요?", res.Count))) return 1;
-            Finder.Recycle(res.Select(e => e.path));
+            if (!Cli.Confirm(I18n.F(box ? "빈 폴더 {0}개를 되돌림 상자에 담을까요?" : "빈 폴더 {0}개를 휴지통으로 보낼까요?", res.Count))) return 1;
+            if (box) UndoBox.Put(res.Select(e => e.path), I18n.T("빈 폴더"), UndoBox.Days, ct); else Finder.Recycle(res.Select(e => e.path));
             int n = res.Count(e => !Directory.Exists(e.path));
             Cli.Out(I18n.F("빈 폴더 {0}개 지움", n));
             return n == res.Count ? 0 : 1;
@@ -242,18 +251,68 @@ namespace StoraNow
 
         static int SimilarCmd(List<string> a, CancellationToken ct)
         {
-            if (LabOff("similar", "비슷한 사진 찾기")) return 3;
             int dist = int.TryParse(Cli.Opt(a, "--dist"), out var dd) ? dd : 6;
-            var res = Labs.Similar(Roots(a), dist, ct, (p, m) => Cli.Progress((p >= 0 ? (int)(p * 100) + "%  " : "") + I18n.T(m ?? "")));
+            var res = Photos.Find(Roots(a), dist, ct, (p, m) => Cli.Progress((p >= 0 ? (int)(p * 100) + "%  " : "") + I18n.T(m ?? "")));
             Cli.ProgressEnd();
-            if (Cli.Json) { Cli.JsonOut(res.Select(g => new Dictionary<string, object> { ["files"] = g.Files.Select(f => f.Path).ToList() }).ToList()); return 0; }
+            if (Cli.Json) { Cli.JsonOut(res.Select(g => new Dictionary<string, object> { ["files"] = g.Photos.Select(f => f.File.Path).ToList(), ["samePicture"] = g.SamePicture, ["suggested"] = g.Best?.File.Path, ["reason"] = I18n.T(g.Reason) }).ToList()); return 0; }
             foreach (var g in res)
             {
-                Cli.Out(I18n.F("── 비슷한 사진 {0}장", g.Files.Count));
-                foreach (var f in g.Files) Cli.Out("   " + Kit.Size(f.Size).PadLeft(10) + "  " + f.Path);
+                Cli.Out(I18n.F("── 닮은 사진 {0}장", g.Photos.Count) + " · " + I18n.T(g.Reason));
+                foreach (var f in g.Photos) Cli.Out((f == g.Best ? " * " : "   ") + Kit.Size(f.File.Size).PadLeft(10) + "  " + (f.W + "x" + f.H).PadRight(11) + "  " + f.File.Path);
             }
-            Cli.Out(I18n.F("비슷한 사진 묶음 {0}개", res.Count));
+            Cli.Out(I18n.F("닮은 사진 묶음 {0}개 (* 추천)", res.Count) + (Photos.Unread > 0 ? " · " + I18n.F("읽지 못한 사진 {0}장", Photos.Unread) : ""));
             return 0;
+        }
+
+        static int UndoCmd(List<string> a, CancellationToken ct)
+        {
+            string to = Cli.Opt(a, "--to"); var all = UndoBox.All(); string act = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (act == "list")
+            {
+                if (Cli.Json) { Cli.JsonOut(all.Select(b => new Dictionary<string, object> { ["id"] = b.Id, ["drive"] = b.Drive, ["at"] = b.At.ToString("o"), ["until"] = b.Until.ToString("o"), ["expired"] = b.Expired, ["why"] = b.Why, ["files"] = b.Count, ["size"] = b.Size }).ToList()); return 0; }
+                Cli.Table(new[] { "ID", I18n.T("크기"), I18n.T("파일"), I18n.T("보관 기한"), I18n.T("무엇") }, all.Select(b => (IList<string>)new[] { b.Id, Kit.Size(b.Size), b.Count.ToString("N0"), b.Until.ToString("yyyy-MM-dd") + (b.Expired ? " " + I18n.T("(지남)") : ""), b.Why + "  " + b.Drive }));
+                Cli.Out(I18n.F("상자가 차지한 공간 {0} · 묶음 {1}개", Kit.Size(all.Sum(b => b.Size)), all.Count)); return 0;
+            }
+            if (act != "restore" && act != "purge" && act != "keep" || a.Count < 2) { Cli.Err(I18n.T("사용법: spaceup undo [restore|purge|keep ID] [--to DIR]")); return 2; }
+            var pick = all.Where(b => b.Id.Equals(a[1], StringComparison.OrdinalIgnoreCase)).ToList(); if (pick.Count == 0) { Cli.Err(I18n.F("그런 묶음이 없습니다: {0}", a[1])); return 2; }
+            if (act == "keep") { foreach (var b in pick) { UndoBox.Extend(b, UndoBox.Days); Cli.Out(b.Id + " → " + b.Until.ToString("yyyy-MM-dd")); } return 0; }
+            if (act == "purge")
+            {
+                if (!Cli.Confirm(I18n.F("파일 {0}개 · {1} 를 상자에서 완전히 지웁니다. 되돌릴 수 없습니다.", pick.Sum(b => b.Count).ToString("N0"), Kit.Size(pick.Sum(b => b.Size))))) return 1;
+                long freed = pick.Sum(b => UndoBox.Purge(b)); if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["freed"] = freed }); else Cli.Out(I18n.F("{0} 확보", Kit.Size(freed))); return 0;
+            }
+            int done = 0, renamed = 0, fail = 0;
+            foreach (var b in pick) { var r = UndoBox.Restore(b, null, to == null ? null : Path.GetFullPath(to), ct); done += r.Done; renamed += r.Renamed; fail += r.FailCount; if (r.FailCount > 0) Cli.Err(r.WhyText); }
+            if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["restored"] = done, ["renamed"] = renamed, ["failed"] = fail }); else Cli.Out(I18n.F("{0}개를 되돌렸습니다.", done) + (renamed > 0 ? " " + I18n.F("같은 이름이 이미 있던 {0}개는 이름 뒤에 (되돌림) 을 붙였습니다.", renamed) : ""));
+            return fail == 0 ? 0 : 1;
+        }
+
+        static int GrowCmd(List<string> a, CancellationToken ct)
+        {
+            bool rec = Cli.Flag(a, "--record"); string dir = Path.GetFullPath(a.Count > 0 ? a[0] : Quiet.DailyRoot); if (dir.Length > 3) dir = dir.TrimEnd('\\');
+            if (!Directory.Exists(dir)) { Cli.Err(I18n.F("폴더가 없습니다: {0}", dir)); return 2; }
+            if (rec) { Cli.Progress(dir); Quiet.Record(dir, ct); Cli.ProgressEnd(); }
+            var w = Growth.Week(dir);
+            if (w == null) { if (Cli.Json) Cli.JsonOut(null); else Cli.Out("비교할 기록이 모자랍니다. --record 로 기록해 두고 하루 넘게 지난 뒤 다시 하세요."); return 0; }
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["root"] = w.Root, ["from"] = w.Old.ToString("o"), ["to"] = w.New.ToString("o"), ["change"] = w.Now - w.Was, ["other"] = w.Rest, ["folders"] = w.Rows.Select(r => new Dictionary<string, object> { ["path"] = r.Path, ["change"] = r.Delta, ["before"] = r.Was, ["now"] = r.Now, ["new"] = r.New, ["gone"] = r.Gone, ["movedFrom"] = r.From }).ToList() }); return 0; }
+            Cli.Table(new[] { I18n.T("변화"), I18n.T("예전"), I18n.T("지금"), I18n.T("폴더") }, w.Rows.Take(40).Select(r => (IList<string>)new[] { Growth.Signed(r.Delta), Kit.Size(r.Was), Kit.Size(r.Now), r.Path + (r.From != null ? "  ← " + r.From : "") }));
+            Cli.Out(I18n.F("{0} · {1} → {2} ({3}) · 전체 {4}", w.Root, w.Old.ToString("MM-dd HH:mm"), w.New.ToString("MM-dd HH:mm"), Growth.Span(w.Days), Growth.Signed(w.Now - w.Was))); return 0;
+        }
+
+        static int GuardCmd(List<string> a, CancellationToken ct)
+        {
+            string lim = Cli.Opt(a, "--limit"), why = Cli.Opt(a, "--why"), act = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (act == "add" && a.Count > 1)
+            {
+                long l = ParseSize(lim, 0); if (l < 1 << 20 || !Directory.Exists(a[1])) { Cli.Err(I18n.T(l < 1 << 20 ? "한도를 1M 보다 크게 적어 주세요 (예: --limit 20G)" : "폴더가 없습니다")); return 2; }
+                Guards.Measure(Guards.Set(a[1], l, why), ct, false); Guards.Save();
+            }
+            else if (act == "remove" && a.Count > 1) { if (!Guards.Remove(Path.GetFullPath(a[1]))) { Cli.Err(I18n.T("지켜보던 폴더가 아닙니다")); return 2; } }
+            else if (act == "check") { foreach (var g in Guards.All) { Cli.Progress(g.Path); Guards.Measure(g, ct, false); } Cli.ProgressEnd(); Guards.Save(); }
+            else if (act != "list") { Cli.Err(I18n.T("사용법: spaceup guard [add DIR --limit 20G --why \"...\" | remove DIR | check]")); return 2; }
+            if (Cli.Json) Cli.JsonOut(Guards.All.Select(g => new Dictionary<string, object> { ["path"] = g.Path, ["limit"] = g.Limit, ["size"] = g.Size, ["over"] = g.Over, ["why"] = g.Why, ["measured"] = g.At.ToString("o"), ["missing"] = g.Missing }).ToList());
+            else Cli.Table(new[] { I18n.T("크기"), I18n.T("한도"), "", I18n.T("폴더"), I18n.T("까닭") }, Guards.All.Select(g => (IList<string>)new[] { g.Size < 0 ? "—" : Kit.Size(g.Size), Kit.Size(g.Limit), I18n.T(g.Missing ? "없음" : g.Over ? "넘음" : ""), g.Path, g.Why }));
+            return act == "check" && Guards.All.Any(g => g.Over) ? 3 : 0;
         }
 
         static int CompressCmd(List<string> a, CancellationToken ct)

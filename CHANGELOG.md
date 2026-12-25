@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0 (2026-12-25) — 되돌림 상자 · 지난주와 비교 · 닮은 사진 고르기 · Undo box, last week compared, similar photos
+- **되돌림 상자**: 지운 파일을 같은 드라이브의 상자에 14일(3~90일) 동안 맡아 둡니다. 원래 자리 · 시간 · 속성 그대로 되돌리고, 다른 곳에 꺼낼 수도 있습니다. 상자에 있는 동안은 빈 공간이 늘지 않으며, 얼마를 언제까지 맡고 있는지 늘 보여 줍니다. 기한이 지나도 묻지 않고 지우지 않습니다
+- **지우기 전 미리 열기**: 지울 파일 안을 그 자리에서 넘겨 보고, 남길 것은 빼 둡니다. 지울 때마다 되돌림 상자 · 휴지통 · 바로 삭제 가운데 고릅니다
+- **지난주와 비교**: 폴더 크기 › 늘어난 곳. 늘어난 만큼을 가장 깊은 폴더에 한 번씩만 짚고, 새로 생긴 것과 옮긴 것을 나눠 보여 줍니다. 원하면 SpaceUp 을 연 날마다 뒤에서 한 번 기록합니다
+- **폴더 지킴이**: 폴더에 한도와 까닭을 적어 두면, SpaceUp 을 열 때 재서 넘었는지 알려 줍니다. 알리기만 하고 지우지 않습니다
+- **닮은 사진 고르기** (중복 파일): 같은 사진의 다른 크기와 연달아 찍은 사진을 나란히 놓고, 차이가 분명할 때만 한 장을 까닭과 함께 추천합니다. 고르는 것은 직접 합니다. 눈을 감았는지는 알아보지 못합니다
+- 🧪 실험실: **언제 꽉 차나** · **빈 공간 지도 시간 여행**
+- 더 안전하게: 검사한 뒤에 바뀐 파일과 남길 파일이 없어진 묶음은 건드리지 않습니다. 폴더 밖으로 나가는 링크는 따라가지 않고, 클라우드에만 있는 파일은 검사에서 뺍니다. 휴지통에 들어가지 않을 만큼 큰 파일은 Windows 가 먼저 묻습니다
+- 명령 줄: `undo` · `grow` · `guard` · `junk --box` · `empty --box`, `similar` 는 실험실을 켜지 않아도 됩니다
+
+---
+- **Undo box**: removed files stay in a box on the same drive for 14 days (3 to 90). They go back to the same place with the same dates and attributes, or you can take them out elsewhere. Free space does not grow while they are in the box, and SpaceUp always shows how much it holds and until when. Nothing is deleted after that without asking
+- **Look inside before deleting**: page through the files you are about to delete and set aside the ones to keep. Choose undo box, recycle bin or permanent deletion each time
+- **Compared with last week**: Folder sizes › What grew. Every grown byte is shown once, at the deepest folder, and new or moved folders are marked. SpaceUp can record quietly once on days you open it
+- **Folder keeper**: give a folder a limit and a reason, and SpaceUp measures it when you open the app and tells you if it is over. It only tells, it never deletes
+- **Pick similar photos** (Duplicates): different sizes of one photo and burst shots side by side, with one suggested, and why, only when the difference is clear. The choice is yours. It cannot tell closed eyes
+- 🧪 Labs: **When will it be full** and **Free-space map through time**
+- Safer: files changed since the scan, and groups whose remaining file is gone, are left alone. Links out of a folder are never followed and cloud-only files are left out of scans. Windows asks first when a file is too big for the recycle bin
+- Command line: `undo`, `grow`, `guard`, `junk --box`, `empty --box`; `similar` no longer needs Labs
+
 ## 1.8.0 (2026-12-25) — 새 이름 SpaceUp (옛 이름 StoraNow) · New name: SpaceUp (formerly StoraNow)
 - **이름이 SpaceUp 으로 바뀌었습니다** (옛 이름 StoraNow). 설정과 기록은 그대로 이어집니다. 업데이트하면 바로 가기 이름도 함께 바뀝니다. 명령줄 이름은 `spaceup` 이고, `storanow` 도 계속 됩니다
 - 새 아이콘과 새 시작 애니메이션, 새 포인트 색

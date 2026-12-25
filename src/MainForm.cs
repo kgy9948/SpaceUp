@@ -11,7 +11,7 @@ using NowKit.UI;
 
 namespace StoraNow
 {
-    public sealed class MainForm : KitForm
+    public sealed partial class MainForm : KitForm
     {
         // 검사 결과는 창을 다시 만들어도(테마 · DPI 바뀜) 남도록 정적으로 둔다
         static List<JunkCat> _junk;
@@ -34,10 +34,11 @@ namespace StoraNow
             AddFillPage("empty", "빈 폴더", "\uE8B7", BuildEmpty);
             AddFillPage("programs", "프로그램", "\uE71D", BuildPrograms);
             AddFillPage("map", "폴더 크기", "\uEB05", BuildMap);
+            AddFillPage("undo", "되돌림 상자", "\uE7A7", BuildUndo);
             ExtraSettings = BuildMoreSettings;
             AddSettingsPage();
             ApplyJunkSel();
-            Shown += (s, e) => AutoScanJunk();
+            Shown += (s, e) => { AutoScanJunk(); StartBackground(); };
             // 처음 실행: 설정 마법사 (설정에 완료 표시가 없을 때만, 한 번)
             Shown += (s, e) => { if (FirstRun.Due) BeginInvoke(new Action(() => FirstRun.Run(this))); };
         }
@@ -68,7 +69,6 @@ namespace StoraNow
             if (Page == "home" || Page == "junk") RefreshPage();
         }
 
-        static bool UseRecycle => Kit.GetBool("delete.recycle", true);
         static void SaveJunkSel() => Kit.Set("junk.sel", string.Join(",", _junk.Where(c => c.Default).Select(c => c.Id)));
 
         // ── 공용: 검사 범위 ──
@@ -136,36 +136,6 @@ namespace StoraNow
 
         static TButton Btn(string text, BtnKind k = BtnKind.Normal) => new TButton(text, k, "");
 
-        /// <summary>파일 지우기 (설정: 휴지통 / 바로 삭제) → 지운 개수</summary>
-        bool RemoveFiles(List<FEntry> files, out int done, out long freed)
-        {
-            done = 0; freed = 0;
-            // 제외할 폴더 안의 파일은 목록에 남아 있어도 지우지 않음 (검사 뒤에 제외를 더했을 때)
-            var keep = new HashSet<string>(Finder.NotExcluded(files.Select(f => f.Path)), StringComparer.OrdinalIgnoreCase);
-            int ex = files.Count(f => !keep.Contains(f.Path));
-            files = files.Where(f => keep.Contains(f.Path)).ToList();
-            if (ex > 0) Dialogs.Info(this, I18n.F("제외할 폴더 안의 파일 {0}개는 건너뜁니다.", ex));
-            if (files.Count == 0) return false;
-            long sz = files.Sum(f => f.Size);
-            string how = UseRecycle ? "휴지통으로 보냅니다 (되살릴 수 있음)" : "영구히 삭제합니다 (되살릴 수 없음)";
-            if (!Dialogs.Confirm(this, I18n.F("파일 {0}개 ({1}) 를 {2}.", files.Count, Kit.Size(sz), I18n.T(how)), UseRecycle ? "휴지통으로" : "삭제", "취소", !UseRecycle)) return false;
-            int n = 0;
-            Dialogs.Progress(this, "지우는 중", async (pr, ct) => await Task.Run(() =>
-            {
-                var paths = files.Select(f => f.Path).ToList();
-                for (int i = 0; i < paths.Count; i += 200)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var chunk = paths.Skip(i).Take(200).ToList();
-                    n += UseRecycle ? Finder.Recycle(chunk) : Finder.Delete(chunk);
-                    pr((i + chunk.Count) / (double)paths.Count, Path.GetFileName(chunk.Last()));
-                }
-            }));
-            done = n;
-            freed = files.Where(f => !File.Exists(f.Path)).Sum(f => f.Size);
-            return true;
-        }
-
         /// <summary>목록을 CSV 로 저장하고 폴더 열기</summary>
         void SaveCsv(string name, string header, IEnumerable<string> lines)
         {
@@ -210,7 +180,9 @@ namespace StoraNow
         void BuildHome(FlowLayoutPanel f)
         {
             var t = T.Cur;
+            LoadHome();
             Header(f, "저장 공간", "드라이브마다 남은 공간과, 무엇이 공간을 차지하는지 확인하고 정리합니다.");
+            bool over = Guards.All.Any(g => g.Over); if (over) GuardCard(f);   // 한도를 넘은 폴더가 있으면 맨 위에
             foreach (var d in DriveInfo.GetDrives().Where(d => (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady))
             {
                 long total = d.TotalSize, free = d.AvailableFreeSpace, used = total - d.TotalFreeSpace;
@@ -226,6 +198,7 @@ namespace StoraNow
                 var big = Btn("큰 파일");
                 big.Click += (s, e) => { var rs = Ranges(); int i = rs.FindIndex(x => x.roots != null && x.roots.Length == 1 && x.roots[0] == root); if (i >= 0) _rangeSel = i; ShowPage("large"); };
                 Full(card, L.Row(map, big));
+                DriveExtras(card, d.Name);
                 f.Controls.Add(card);
             }
             var jc = new TCard("빠른 정리", "임시 파일 · 캐시 · 오류 보고서 · 업데이트 찌꺼기처럼 지워도 되는 파일");
@@ -237,6 +210,7 @@ namespace StoraNow
             go.Click += (s, e) => { ShowPage("junk"); if (!_junkScanned) ScanJunk(); };
             Full(jc, Actions(go));
             f.Controls.Add(jc);
+            WeekCard(f); if (!over) GuardCard(f);
             var more = new TCard("더 찾아보기");
             var b1 = Btn("중복 파일"); b1.Click += (s, e) => ShowPage("dupes");
             var b2 = Btn("안 쓰는 파일"); b2.Click += (s, e) => ShowPage("unused");
@@ -392,21 +366,32 @@ namespace StoraNow
             var on = _junk.Where(c => c.Default && (c.Size > 0 || c.Count > 0)).ToList();
             if (on.Count == 0) return;
             string extra = on.Any(c => c.Id == "winold") ? "\n\n" + I18n.T("Windows.old 를 지우면 이전 Windows 로 되돌릴 수 없습니다.") : "";
-            if (!Dialogs.Confirm(this, I18n.F("{0}개 항목 · {1} 를 정리합니다. 이 파일들은 휴지통을 거치지 않고 바로 지워집니다.", on.Count, Kit.Size(on.Sum(c => c.Size))) + extra, "정리", "취소", on.Any(c => c.Id == "winold" || c.Id == "dumps"))) return;
+            bool box = Kit.GetBool("junk.box", false); TCheck ck = null; bool some = on.Any(Junk.Boxable), special = on.Any(c => !Junk.Boxable(c));
+            if (Dialogs.Custom(this, null, I18n.F("{0}개 항목 · {1} 를 정리합니다. 이 파일들은 휴지통을 거치지 않고 바로 지워집니다.", on.Count, Kit.Size(on.Sum(c => c.Size))) + extra, new[] { "정리", "취소" }, b =>
+            {
+                if (!some) return;
+                ck = new TCheck("바로 지우지 않고 되돌림 상자에 먼저 담기") { Checked = box, Margin = new Padding(0, T.Dpi(8), 0, 0) }; b.Body.Controls.Add(ck);
+                b.Body.Controls.Add(L.Text(BoxText(UndoBox.Days) + (special ? "\n" + I18n.T("휴지통 비우기와 Windows.old 는 담을 수 없어 바로 지웁니다.") : ""), true, 480));
+            }, 560) != 0) return;
+            box = ck != null && ck.Checked; if (ck != null && box != Kit.GetBool("junk.box", false)) Kit.Set("junk.box", box);
+            if (on.Any(c => c.Id == "winold" || c.Id == "dumps" && !box) && !Dialogs.Confirm(this, I18n.T("고른 항목에 되살릴 수 없는 것이 있습니다:") + "\n" + string.Join("\n", on.Where(c => c.Id == "winold" || c.Id == "dumps" && !box).Select(c => "· " + I18n.T(c.Name) + "  " + Kit.Size(c.Size))), "정리", "취소", true)) return;
+            long boxed = 0;
             long freed = 0; int skipped = 0;
             Dialogs.Progress(this, "정리 중", async (pr, ct) => await Task.Run(() =>
             {
                 for (int i = 0; i < on.Count; i++)
                 {
                     pr(i / (double)on.Count, on[i].Name);
-                    var r = Junk.Clean(on[i], ct, null);
-                    freed += r.freed; skipped += r.skipped;
+                    bool ib = box && Junk.Boxable(on[i]);
+                    var r = Junk.Clean(on[i], ct, m => pr(-1, m), ib);
+                    if (ib) boxed += r.freed; else freed += r.freed; skipped += r.skipped;
                     Junk.Scan(on[i], ct);
                 }
             }));
-            Log(I18n.F("정크 정리 · {0} 확보 (건너뜀 {1}개)", Kit.Size(freed), skipped), freed);
+            _home = null;
+            Log(I18n.F("정크 정리 · {0} 확보 (건너뜀 {1}개)", Kit.Size(freed), skipped) + (boxed > 0 ? " · " + I18n.F("되돌림 상자에 {0}", Kit.Size(boxed)) : ""), freed);
             FillJunk();
-            Dialogs.Info(this, I18n.F("{0} 를 확보했습니다.", Kit.Size(freed)) + (skipped > 0 ? "\n" + I18n.F("사용 중이거나 권한이 없는 파일 {0}개는 건너뛰었습니다.", skipped) : ""));
+            Dialogs.Info(this, (boxed > 0 ? I18n.F("{0} 를 되돌림 상자에 담았습니다. 상자를 비워야 빈 공간이 늘어납니다.", Kit.Size(boxed)) + (freed > 0 ? "\n" : "") : "") + (freed > 0 || boxed == 0 ? I18n.F("{0} 를 확보했습니다.", Kit.Size(freed)) : "") + (skipped > 0 ? "\n" + I18n.F("사용 중이거나 권한이 없는 파일 {0}개는 건너뛰었습니다.", skipped) : ""));
         }
         void RunDism()
         {
@@ -455,15 +440,15 @@ namespace StoraNow
             var link = Btn("하드 링크로 합치기");
             var csv = Btn("CSV 내보내기");
             tools.Controls.AddRange(new Control[] { range, min, scan, keepRule, auto, del, link, csv });
-            TButton similar = null;
-            if (Labs.On("similar")) { similar = Btn("🧪 비슷한 사진 찾기"); tools.Controls.Add(similar); }
+            var look = Btn("미리 열기"); tools.Controls.Add(look); HookPeek(list, look);
+            var similar = Btn("닮은 사진 고르기…"); tools.Controls.Add(similar); similar.Click += (s, e) => PickPhotos();
             void Fill()
             {
                 var rows = new List<TRow>();
                 if (_dupes != null)
                     foreach (var g in _dupes)
                     {
-                        rows.Add(new TRow(g, g.Hash == "similar" ? I18n.F("비슷한 사진 {0}장", g.Files.Count) : I18n.F("같은 파일 {0}개 · 낭비 {1}", g.Files.Count, Kit.Size(g.Waste)), Kit.Size(g.Size), "", "") { Header = true });
+                        rows.Add(new TRow(g, I18n.F("같은 파일 {0}개 · 낭비 {1}", g.Files.Count, Kit.Size(g.Waste)), Kit.Size(g.Size), "", "") { Header = true });
                         foreach (var fe in g.Files) rows.Add(new TRow(fe, Path.GetFileName(fe.Path), Kit.Size(fe.Size), fe.Write.ToString("yyyy-MM-dd HH:mm"), Path.GetDirectoryName(fe.Path)) { Checked = false });
                     }
                 list.SetRows(rows);
@@ -473,9 +458,9 @@ namespace StoraNow
             {
                 if (_dupes == null) { status.Text = I18n.T("검사 범위와 최소 크기를 고르고 '검사' 를 누르세요."); return; }
                 var ch = list.CheckedRows.Where(r => r.Tag is FEntry).ToList();
-                status.Text = (_dupesSimilar ? I18n.F("비슷한 사진 묶음 {0}개 (내용이 똑같지는 않으니 직접 보고 고르세요)", _dupes.Count) : I18n.F("중복 묶음 {0}개 · 낭비 {1}", _dupes.Count, Kit.Size(_dupes.Sum(g => g.Waste))))
+                status.Text = I18n.F("중복 묶음 {0}개 · 낭비 {1}", _dupes.Count, Kit.Size(_dupes.Sum(g => g.Waste))) + (_dupesCloud.Length > 0 ? " · " + _dupesCloud : "")
                     + (ch.Count > 0 ? "   ·   " + I18n.F("선택 {0}개 ({1})", ch.Count, Kit.Size(ch.Sum(r => ((FEntry)r.Tag).Size))) : "");
-                del.Enabled = ch.Count > 0; link.Enabled = ch.Count > 0 && !_dupesSimilar; auto.Enabled = csv.Enabled = _dupes.Count > 0;
+                del.Enabled = ch.Count > 0; link.Enabled = ch.Count > 0; look.Enabled = _dupes.Count > 0; auto.Enabled = csv.Enabled = _dupes.Count > 0;
             }
             list.CheckedChanged += Status;
             list.RowActivated += r => { if (r.Tag is FEntry fe) Kit.Reveal(fe.Path); };
@@ -483,15 +468,8 @@ namespace StoraNow
             {
                 var roots = CurRoots(); long m = Sizes[min.SelectedIndex].size;
                 List<DupGroup> res = null;
-                if (Dialogs.Progress(this, "중복 파일 검사", async (pr, ct) => res = await Task.Run(() => Finder.Dupes(roots, m, ct, pr)))) { _dupes = res; _dupesSimilar = false; Fill(); }
+                if (Dialogs.Progress(this, "중복 파일 검사", async (pr, ct) => res = await Task.Run(() => Finder.Dupes(roots, m, ct, pr)))) { _dupes = res; _dupesCloud = Safe.CloudSkipped > 0 ? CloudNote() : ""; Fill(); }
             };
-            if (similar != null)
-                similar.Click += (s, e) =>
-                {
-                    var roots = CurRoots(); int dist = (int)Kit.GetNum("lab.similar.dist", 6);
-                    List<DupGroup> res = null;
-                    if (Dialogs.Progress(this, "비슷한 사진 찾기", async (pr, ct) => res = await Task.Run(() => Labs.Similar(roots, dist, ct, pr)))) { _dupes = res; _dupesSimilar = true; Fill(); }
-                };
             auto.Click += (s, e) =>
             {
                 // 묶음마다 규칙에 맞는 파일 하나만 남기고 나머지 선택
@@ -519,8 +497,8 @@ namespace StoraNow
                             case 3: k = fs.OrderBy(x => x.Path.Length).ThenBy(x => x.Write).First(); break;
                             case 4: var inF = fs.Where(x => x.Path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Write).ToList(); k = inF.Count > 0 ? inF[0] : (FEntry?)null; if (k == null) skippedGroups++; break;
                             default:
-                                // 비슷한 사진은 가장 큰(화질이 좋을) 것을, 같은 파일은 받은 파일 폴더 밖의 가장 오래된(원본일) 것을 남김
-                                k = g.Hash == "similar" ? fs.OrderByDescending(x => x.Size).First() : fs.OrderBy(x => x.Path.StartsWith(dl, StringComparison.OrdinalIgnoreCase) ? 1 : 0).ThenBy(x => x.Write).ThenBy(x => x.Path.Length).First();
+                                // 같은 파일은 받은 파일 폴더 밖의 가장 오래된(원본일) 것을 남김
+                                k = fs.OrderBy(x => x.Path.StartsWith(dl, StringComparison.OrdinalIgnoreCase) ? 1 : 0).ThenBy(x => x.Write).ThenBy(x => x.Path.Length).First();
                                 break;
                         }
                         keep = k?.Path;
@@ -535,28 +513,28 @@ namespace StoraNow
             {
                 var lines = new List<string>(); int gi = 0;
                 foreach (var g in _dupes ?? new List<DupGroup>()) { gi++; foreach (var fe in g.Files) lines.Add(gi + "," + Finder.Csv(fe.Path) + "," + fe.Size + "," + fe.Write.ToString("yyyy-MM-dd HH:mm") + "," + (g.Hash ?? "")); }
-                SaveCsv(_dupesSimilar ? "similar" : "duplicates", "\"Group\",\"Path\",\"Size\",\"Modified\",\"Hash\"", lines);
+                SaveCsv("duplicates", "\"Group\",\"Path\",\"Size\",\"Modified\",\"Hash\"", lines);
             };
             del.Click += (s, e) =>
             {
                 var pick = SafePick(list);
                 if (pick == null) return;
-                if (RemoveFiles(pick, out int n, out long freed))
+                pick = StillKept(pick); if (pick.Count == 0) return;
+                if (RemoveFiles(pick, "중복 파일", out int n, out long freed))
                 {
                     var gone = new HashSet<string>(pick.Where(x => !File.Exists(x.Path)).Select(x => x.Path), StringComparer.OrdinalIgnoreCase);
                     foreach (var g in _dupes) g.Files.RemoveAll(x => gone.Contains(x.Path));
                     _dupes.RemoveAll(g => g.Files.Count < 2);
-                    Log(I18n.F(_dupesSimilar ? "비슷한 사진 {0}개 지움 · {1}" : "중복 파일 {0}개 지움 · {1}", n, Kit.Size(freed)), freed);
+                    LogRemoved(I18n.F("중복 파일 {0}개 지움 · {1}", n, Kit.Size(freed)), freed);
                     Fill();
                 }
             };
             link.Click += (s, e) =>
             {
-                if (_dupesSimilar) return;   // 비슷한 사진은 내용이 달라 하드 링크로 합치면 안 됨
                 var pick = SafePick(list);
                 if (pick == null) return;
                 var okp = new HashSet<string>(Finder.NotExcluded(pick.Select(x => x.Path)), StringComparer.OrdinalIgnoreCase);
-                pick = pick.Where(x => okp.Contains(x.Path)).ToList();
+                pick = StillKept(pick.Where(x => okp.Contains(x.Path) && Finder.Same(x)).ToList());
                 if (pick.Count == 0) return;
                 if (!Dialogs.Confirm(this, I18n.F("선택한 {0}개 파일을 남는 파일의 하드 링크로 바꿉니다. 내용은 그대로 보이지만 공간은 한 번만 차지합니다.\n(같은 드라이브에서만 됩니다. 한쪽을 고치면 다른 쪽도 함께 바뀝니다)", pick.Count), "합치기")) return;
                 int n = 0; long saved = 0;
@@ -564,7 +542,7 @@ namespace StoraNow
                 {
                     var others = g.Files.Where(x => pick.Any(p => p.Path == x.Path)).Select(x => x.Path).ToList();
                     if (others.Count == 0) continue;
-                    var keep = g.Files.First(x => !others.Contains(x.Path)).Path;
+                    var keep = g.Files.First(x => !others.Contains(x.Path) && Finder.Same(x)).Path;
                     int k = Finder.HardLink(keep, others);
                     n += k; saved += k * g.Size;
                     g.Files.RemoveAll(x => others.Contains(x.Path));
@@ -578,7 +556,15 @@ namespace StoraNow
             return page;
         }
 
-        static bool _dupesSimilar;
+        static string _dupesCloud = "";
+        /// <summary>묶음마다 남길 파일이 검사 때 그대로 있는지 다시 확인. 없거나 바뀐 묶음의 것은 뺌</summary>
+        List<FEntry> StillKept(List<FEntry> pick)
+        {
+            var on = new HashSet<string>(pick.Select(p => p.Path), StringComparer.OrdinalIgnoreCase); var bad = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in _dupes) if (g.Files.Any(x => on.Contains(x.Path)) && !g.Files.Any(x => !on.Contains(x.Path) && Finder.Same(x))) foreach (var x in g.Files) bad.Add(x.Path);
+            if (bad.Count > 0) Dialogs.Info(this, "남길 파일이 그새 바뀌었거나 없어진 묶음은 건너뜁니다. 다시 검사하세요.");
+            return pick.Where(p => !bad.Contains(p.Path)).ToList();
+        }
         internal static readonly string[] KeepRules = { "남길 파일: 자동 (원본으로 보이는 것)", "남길 파일: 가장 오래된 것", "남길 파일: 가장 최근 것", "남길 파일: 경로가 가장 짧은 것", "남길 파일: 고른 폴더 안의 것…" };
         /// <summary>선택한 중복 파일 (묶음마다 하나는 남는지 확인)</summary>
         List<FEntry> SafePick(TList list)
@@ -597,6 +583,7 @@ namespace StoraNow
         }
 
         // ── 큰 파일 · 안 쓰는 파일 ──
+        static readonly Dictionary<string, string> _cloudNote = new Dictionary<string, string>();
         Control FileListPage(string key, string title, string desc, bool unused)
         {
             var list = new TList { Checkable = true };
@@ -618,9 +605,9 @@ namespace StoraNow
             var open = Btn("위치 열기");
             var kind = new TCombo(T.Dpi(170), Finder.Kinds.Select(x => (object)I18n.T(x.name)).ToArray());
             kind.SelectedIndex = (int)Math.Min(Finder.Kinds.Length - 1, Math.Max(0, Kit.GetNum(key + ".kind", 0)));
-            var csv = Btn("CSV 내보내기");
+            var csv = Btn("CSV 내보내기"); var look = Btn("미리 열기"); HookPeek(list, look);
             tools.Controls.Add(range); if (days != null) tools.Controls.Add(days); tools.Controls.Add(min);
-            tools.Controls.AddRange(new Control[] { scan, del, move, open, kind, csv });
+            tools.Controls.AddRange(new Control[] { scan, look, del, move, open, kind, csv });
             List<FEntry> Data() => unused ? _unused : _large;
             List<FEntry> Filtered() => Data()?.Where(fe => Finder.OfKind(fe.Path, kind.SelectedIndex)).ToList();
             void Fill()
@@ -639,10 +626,10 @@ namespace StoraNow
             void Status()
             {
                 var d = Filtered();
-                if (d == null) { status.Text = I18n.T("검사 범위를 고르고 '검사' 를 누르세요."); del.Enabled = move.Enabled = open.Enabled = csv.Enabled = false; return; }
+                if (d == null) { status.Text = I18n.T("검사 범위를 고르고 '검사' 를 누르세요."); del.Enabled = move.Enabled = open.Enabled = csv.Enabled = look.Enabled = false; return; }
                 var ch = list.CheckedRows.ToList();
-                status.Text = I18n.F("{0}개 · {1}", d.Count, Kit.Size(d.Sum(x => x.Size))) + (d.Count != Data().Count ? "  " + I18n.F("(전체 {0}개 중)", Data().Count) : "") + (ch.Count > 0 ? "   ·   " + I18n.F("선택 {0}개 ({1})", ch.Count, Kit.Size(ch.Sum(r => ((FEntry)r.Tag).Size))) : "");
-                del.Enabled = move.Enabled = ch.Count > 0; open.Enabled = csv.Enabled = d.Count > 0;
+                status.Text = I18n.F("{0}개 · {1}", d.Count, Kit.Size(d.Sum(x => x.Size))) + (d.Count != Data().Count ? "  " + I18n.F("(전체 {0}개 중)", Data().Count) : "") + (ch.Count > 0 ? "   ·   " + I18n.F("선택 {0}개 ({1})", ch.Count, Kit.Size(ch.Sum(r => ((FEntry)r.Tag).Size))) : "") + (_cloudNote.TryGetValue(key, out var cn) ? "   ·   " + cn : "");
+                del.Enabled = move.Enabled = ch.Count > 0; open.Enabled = csv.Enabled = look.Enabled = d.Count > 0;
             }
             list.CheckedChanged += Status;
             list.RowActivated += r => Kit.Reveal(((FEntry)r.Tag).Path);
@@ -656,16 +643,16 @@ namespace StoraNow
                     Action<string> onDir = dir => { if ((Interlocked.Increment(ref seen) & 255) == 0) pr(-1, I18n.F("폴더 {0}개 확인 · {1}", seen, dir)); };
                     return unused ? Finder.Unused(roots, dd, m, ct, onDir, Kit.GetBool("unused.access", false)) : Finder.Large(roots, m, 1000, ct, onDir);
                 })))
-                { if (unused) _unused = res; else _large = res; Fill(); }
+                { if (unused) _unused = res; else _large = res; if (Safe.CloudSkipped > 0) _cloudNote[key] = CloudNote(); else _cloudNote.Remove(key); Fill(); }
             };
             kind.SelectedIndexChanged += (s, e) => { Kit.Set(key + ".kind", kind.SelectedIndex); Fill(); };
             del.Click += (s, e) =>
             {
                 var pick = list.CheckedRows.Select(r => (FEntry)r.Tag).ToList();
-                if (RemoveFiles(pick, out int n, out long freed))
+                if (RemoveFiles(pick, title, out int n, out long freed))
                 {
                     Data().RemoveAll(x => !File.Exists(x.Path));
-                    Log(I18n.F("{0}: {1}개 지움 · {2}", I18n.T(title), n, Kit.Size(freed)), freed);
+                    LogRemoved(I18n.F("{0}: {1}개 지움 · {2}", I18n.T(title), n, Kit.Size(freed)), freed);
                     Fill();
                 }
             };
@@ -716,15 +703,18 @@ namespace StoraNow
             {
                 var pick = list.CheckedRows.Select(r => (string)r.Tag).ToList();
                 if (pick.Count == 0) return;
-                if (!Dialogs.Confirm(this, I18n.F("빈 폴더 {0}개를 휴지통으로 보냅니다 (되살릴 수 있음).", pick.Count), "휴지통으로", "취소")) return;
+                bool box = How != "recycle"; UndoBox.Result res = null;   // 바로 삭제를 골랐어도 빈 폴더는 공간을 차지하지 않으므로 상자에 담음
+                if (!Dialogs.Confirm(this, I18n.F(box ? "빈 폴더 {0}개를 되돌림 상자에 담습니다 (되돌릴 수 있음)." : "빈 폴더 {0}개를 휴지통으로 보냅니다 (되살릴 수 있음).", pick.Count), box ? "상자에 담기" : "휴지통으로", "취소")) return;
                 int n = 0;
                 Dialogs.Progress(this, "지우는 중", async (pr, ct) => await Task.Run(() =>
                 {
                     // 그새 파일이 생긴 폴더는 건너뜀
                     var still = pick.Where(p => Directory.Exists(p) && !Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories).Any()).ToList();
+                    if (box) { res = UndoBox.Put(still, I18n.T("빈 폴더"), UndoBox.Days, ct, pr); n = res.Done; return; }
                     Finder.Recycle(still);
                     n = still.Count(p => !Directory.Exists(p));
                 }));
+                if (res != null) BoxDone(res);
                 _empty.RemoveAll(x => !Directory.Exists(x.path));
                 Log(I18n.F("빈 폴더 {0}개 지움", n));
                 Fill();
@@ -789,7 +779,7 @@ namespace StoraNow
         // ── 폴더 지도 ──
         // 폴더 크기 (TreeSize 처럼): 펼치는 나무 · 크기 막대 · 단위 · 보기 기준 · 최소 크기 · 찾기 · 스냅숏 비교 · 파일 종류 · 큰 파일 · CSV
         static readonly HashSet<string> _open = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        static int _mapView, _mapMode, _mapUnit, _mapMin;
+        internal static int _mapView; static int _mapMode, _mapUnit, _mapMin;
         static Dictionary<string, (long size, int files)> _cmp; static Snapshots.Info _cmpInfo;
         static readonly string[] MapModes = { "크기", "할당 크기", "파일 수", "비율 (%)", "변화 (비교)" };
         static readonly string[] MapUnits = { "단위 자동", "GB", "MB", "KB" };
@@ -807,8 +797,11 @@ namespace StoraNow
             types.Col("파일 종류", 170).Col("크기", 110, 1).Col("할당 크기", 110, 1).Col("파일", 100, 1).Col("비율", 260);
             var top = new TList { Dock = DockStyle.Fill, Visible = false };
             top.Col("파일", 300).Col("크기", 110, 1).Col("수정한 날짜", 140).Col("폴더", 400);
-            types.SetRowHeight(30); top.SetRowHeight(30);
-            frame.Controls.Add(types); frame.Controls.Add(top);
+            var grow = new TList { Dock = DockStyle.Fill, Visible = false };
+            grow.Col("변화", 96, 1).Col("폴더", 370).Col("예전", 82, 1).Col("지금", 82, 1).Col("", 210);
+            types.SetRowHeight(30); top.SetRowHeight(30); grow.SetRowHeight(30);
+            frame.Controls.Add(types); frame.Controls.Add(top); frame.Controls.Add(grow);
+            TravelView travel = null; string travelOf = null; bool canTravel = Labs.On("travel"); if (_mapView == 4 && !canTravel) _mapView = 0;
 
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.Name).ToList();
             var drv = new TCombo(T.Dpi(110), drives.Select(d => (object)d.TrimEnd('\\')).Concat(new object[] { I18n.T("폴더…") }).ToArray());
@@ -816,7 +809,7 @@ namespace StoraNow
             var rescan = Btn("다시 훑기");
             var reveal = Btn("탐색기에서 열기");
             var path = new Label { AutoSize = true, ForeColor = t.SubText, BackColor = Color.Transparent, Margin = new Padding(T.Dpi(8), T.Dpi(9), 0, 0), Font = t.Font };
-            var view = new TSegment(I18n.T("폴더 나무"), I18n.T("파일 종류"), I18n.T("큰 파일 200")) { SelectedIndex = _mapView };
+            var view = new TSegment(new[] { I18n.T("폴더 나무"), I18n.T("파일 종류"), I18n.T("큰 파일 200"), I18n.T("늘어난 곳") }.Concat(canTravel ? new[] { I18n.T("🧪 시간 여행") } : new string[0]).ToArray()) { SelectedIndex = _mapView };
             var mode = new TCombo(T.Dpi(130), MapModes.Select(x => (object)I18n.T(x)).ToArray()) { SelectedIndex = _mapMode };
             var unit = new TCombo(T.Dpi(110), MapUnits.Select(x => (object)I18n.T(x)).ToArray()) { SelectedIndex = _mapUnit };
             var min = new TCombo(T.Dpi(120), MapMins.Select(x => (object)I18n.T(x)).ToArray()) { SelectedIndex = _mapMin };
@@ -829,6 +822,7 @@ namespace StoraNow
             tools.Controls.AddRange(new Control[] { view, mode, unit, min, find, cmp, export });
             if (_mapDir == null) _mapDir = drives.FirstOrDefault() ?? "C:\\";
 
+            DirTree shownTree = null;
             DirTree Tree(string dir) => _trees.Values.Where(tr => dir.StartsWith(tr.Root, StringComparison.OrdinalIgnoreCase) && tr.Get(dir) != null).OrderByDescending(tr => tr.Root.Length).FirstOrDefault();
             long Metric(DirTree.Node n) => _mapMode == 1 ? n.Alloc : _mapMode == 2 ? n.Files : _mapMode == 4 ? Delta(n) ?? 0 : n.Size;
             long? Delta(DirTree.Node n)
@@ -913,6 +907,27 @@ namespace StoraNow
                 top.SetRows(tr.Top.Select(f => new TRow(f, Path.GetFileName(f.Path), Kit.Size(f.Size), When(f.Write), Path.GetDirectoryName(f.Path)).K(Path.GetFileName(f.Path), f.Size, f.Write, Path.GetDirectoryName(f.Path))));
                 status.Text = I18n.F("{0} 에서 가장 큰 파일 {1}개", tr.Root, tr.Top.Count);
             }
+            /* 기록이 둘 이상 있는 위치: 지금 폴더, 없으면 드라이브 */
+            string SnapRoot() => new[] { _mapDir.Length > 3 ? _mapDir.TrimEnd('\\') : _mapDir, Path.GetPathRoot(_mapDir) }.FirstOrDefault(r => Snapshots.List(r).Count > 1) ?? _mapDir;
+            void ShowGrow()
+            {
+                if (_demoWeek != null) { FillGrow(_demoWeek); return; }
+                string root = _cmpInfo != null && shownTree != null ? shownTree.Root : SnapRoot(); var sl = Snapshots.List(root); var now = sl.FirstOrDefault(); var old = _cmpInfo ?? Snapshots.WeekBefore(sl, now);
+                if (now == null || old == null || old.File == now.File) { grow.SetRows(new TRow[0]); status.Text = I18n.T(now == null ? "이 위치의 기록이 없습니다. '다시 훑기' 를 누르면 첫 기록이 남습니다." : "비교할 예전 기록이 없습니다. 하루 넘게 지난 뒤 다시 훑으면 늘어난 곳이 나옵니다."); return; }
+                try { var r = Growth.Compare(root, Snapshots.Load(old), Snapshots.Load(now)); r.Old = old.At; r.New = now.At; FillGrow(r); } catch (Exception ex) { status.Text = ex.Message; }
+            }
+            void FillGrow(Growth.Report r)
+            {
+                grow.SetRows(r.Rows.Select(x => new TRow(x, Growth.Signed(x.Delta), x.Path, x.Was > 0 ? Kit.Size(x.Was) : "—", x.Now > 0 ? Kit.Size(x.Now) : "—", Mark(x).Trim().Trim('(', ')')) { Fore = x.Delta > 0 ? t.Warn : x.Delta < 0 ? t.Good : (Color?)null }.K(x.Delta, x.Path, x.Was, x.Now, "")));
+                status.Text = I18n.F("{0} · {1} → {2} ({3}) · 전체 {4}", r.Root, r.Old.ToString("MM-dd HH:mm"), r.New.ToString("MM-dd HH:mm"), Growth.Span(r.Days), Growth.Signed(r.Now - r.Was)) + (r.Rest != 0 ? " · " + I18n.F("그 밖의 작은 변화 {0}", Growth.Signed(r.Rest)) : "") + (r.Rows.Count == 0 ? " · " + I18n.T("눈에 띄게 바뀐 폴더가 없습니다") : "");
+            }
+            void ShowTravel()
+            {
+                string root = SnapRoot(); if (travel != null && travelOf == root) { travel.Visible = true; return; }
+                travel?.Dispose(); travel = null; var sl = Enumerable.Reverse(Snapshots.List(root)).ToList();
+                if (sl.Count < 2) { status.Text = I18n.T("시간 여행에는 이 위치의 기록이 두 개 넘게 필요합니다. '다시 훑기' 를 누를 때마다 하나씩 남습니다."); return; }
+                travelOf = root; travel = new TravelView(root, sl); travel.Status += m => status.Text = m; frame.Controls.Add(travel); travel.BringToFront();
+            }
             void FillCmp(DirTree tr)
             {
                 _syncing = true;
@@ -924,7 +939,6 @@ namespace StoraNow
                 cmp.SelectedIndex = idx; cmp.Enabled = list.Count > 0;
                 _syncing = false;
             }
-            DirTree shownTree = null;
             void Show()
             {
                 var tr = Tree(_mapDir);
@@ -933,9 +947,11 @@ namespace StoraNow
                 int di = drives.FindIndex(d => _mapDir.StartsWith(d, StringComparison.OrdinalIgnoreCase));
                 if (di >= 0 && drv.SelectedIndex != di) { _syncing = true; drv.SelectedIndex = di; _syncing = false; }
                 if (tr != shownTree) { shownTree = tr; FillCmp(tr); }
-                tree.Visible = _mapView == 0; types.Visible = _mapView == 1; top.Visible = _mapView == 2;
+                tree.Visible = _mapView == 0; types.Visible = _mapView == 1; top.Visible = _mapView == 2; grow.Visible = _mapView == 3; if (travel != null) travel.Visible = _mapView == 4;
                 int cw = _cmp == null ? 0 : T.Dpi(96); if (tree.Columns[6].Width != cw) tree.Columns[6].Width = cw;   // 변화: 비교할 때만
-                mode.Enabled = min.Enabled = find.Enabled = unit.Enabled = _mapView == 0;
+                mode.Visible = min.Visible = find.Visible = unit.Visible = export.Visible = _mapView == 0; cmp.Visible = _mapView == 0 || _mapView == 3;
+                if (_mapView == 3) { ShowGrow(); return; }
+                if (_mapView == 4) { ShowTravel(); return; }
                 var n = tr?.Get(_mapDir);
                 if (n == null) { tree.SetRows(new TRow[0]); types.SetRows(new TRow[0]); top.SetRows(new TRow[0]); status.Text = I18n.T("'다시 훑기' 를 누르면 이 위치의 폴더 크기를 계산합니다."); return; }
                 if (_mapView == 1) ShowTypes(tr); else if (_mapView == 2) ShowTop(tr); else ShowTree(tr, n);
@@ -946,7 +962,7 @@ namespace StoraNow
                 if (Dialogs.Progress(this, "폴더 크기 계산", async (pr, ct) => res = await Task.Run(() => DirTree.Build(root, ct, (d, sz) => pr(-1, Kit.Size(sz) + "  ·  " + d)))))
                 {
                     foreach (var k in _trees.Keys.Where(k => k.StartsWith(res.Root, StringComparison.OrdinalIgnoreCase)).ToList()) _trees.Remove(k);
-                    _trees[res.Root] = res; _mapDir = res.Root; _cmp = null; _cmpInfo = null; shownTree = null;
+                    _trees[res.Root] = res; _mapDir = res.Root; _cmp = null; _cmpInfo = null; shownTree = null; _home = null; travelOf = null;
                 }
                 Show();
             }
@@ -1041,12 +1057,23 @@ namespace StoraNow
                 m.Items.Add(I18n.T("이 폴더에서 큰 파일 찾기"), null, (s, e) => { _customRoot = k.Path; _rangeSel = -2; ShowPage("large"); });
                 if (k.Parent != null && !Finder.Exclusions.Any(x => x.Equals(k.Path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
                     m.Items.Add(I18n.T("검사에서 제외"), null, (s, e) => { Finder.SetExclusions(Finder.Exclusions.Concat(new[] { k.Path })); Dialogs.Info(this, I18n.F("{0}\n이 폴더는 이제 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사에서 빠집니다. (설정 › 제외할 폴더)", k.Path)); });
+                m.Items.Add(I18n.T("이 폴더 지켜보기 (한도 · 까닭)…"), null, (s, e) => EditGuard(k.Path));
                 if (Labs.On("compress"))
                 {
                     m.Items.Add(new ToolStripSeparator());
                     m.Items.Add(I18n.T("🧪 이 폴더 압축 (NTFS)…"), null, (s, e) => CompressDir(k.Path, false));
                     m.Items.Add(I18n.T("🧪 압축 풀기"), null, (s, e) => CompressDir(k.Path, true));
                 }
+                return m;
+            };
+            grow.RowActivated += r => { if (r.Tag is Growth.Row x && Directory.Exists(x.Path)) Kit.Open(x.Path); };
+            grow.RowMenu = r =>
+            {
+                if (!(r.Tag is Growth.Row x) || !Directory.Exists(x.Path)) return null;
+                var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
+                m.Items.Add(I18n.T("탐색기에서 열기"), null, (s, e) => Kit.Open(x.Path));
+                m.Items.Add(I18n.T("이 폴더에서 큰 파일 찾기"), null, (s, e) => { _customRoot = x.Path; _rangeSel = -2; ShowPage("large"); });
+                m.Items.Add(I18n.T("이 폴더 지켜보기 (한도 · 까닭)…"), null, (s, e) => EditGuard(x.Path));
                 return m;
             };
             top.RowActivated += r => { if (r.Tag is FEntry f) Select(f.Path); };
@@ -1082,7 +1109,7 @@ namespace StoraNow
             Dialogs.Info(this, I18n.F("디스크에서 차지하는 크기: {0} → {1}", Kit.Size(r.before), Kit.Size(r.after)) + (r.code != 0 ? "\n" + I18n.F("compact.exe 가 일부 파일을 처리하지 못했습니다 (코드 {0}). 사용 중인 파일일 수 있습니다.", r.code) : "") + "\n" + I18n.T("'다시 훑기' 를 누르면 할당 크기가 새로 보입니다."));
         }
 
-        static bool _syncing;
+        static bool _syncing; static Growth.Report _demoWeek;
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
         /// <summary>입력칸 안내 글자 (EM_SETCUEBANNER)</summary>
         static void Cue(TextBox b, string text) { if (b.IsHandleCreated) SendMessage(b.Handle, 0x1501, (IntPtr)1, text); else b.HandleCreated += (s, e) => SendMessage(b.Handle, 0x1501, (IntPtr)1, text); }
@@ -1098,12 +1125,7 @@ namespace StoraNow
             Full(fr, L.Row(again, L.Text(I18n.T("건너뛰거나 닫아도 지금 설정은 그대로입니다."), true)));
             f.Controls.Add(fr);
 
-            var c = new TCard("지우기", "중복 · 큰 파일 · 안 쓰는 파일을 지울 때");
-            var rb = new TCheck("휴지통으로 보내기 (되살릴 수 있음)") { Checked = UseRecycle };
-            rb.CheckedChanged += (s, e) => Kit.Set("delete.recycle", rb.Checked);
-            Full(c, rb);
-            Full(c, Sub("정크 정리는 다시 만들어지는 임시 파일만 다루므로 휴지통을 거치지 않고 바로 지웁니다."));
-            f.Controls.Add(c);
+            DeleteCard(f);
             var u = new TCard("안 쓰는 파일", "'마지막 사용' 을 판단하는 기준");
             var acc = new TCheck("마지막으로 연 시간(접근 시간)도 따지기") { Checked = Kit.GetBool("unused.access", false) };
             acc.CheckedChanged += (s, e) => Kit.Set("unused.access", acc.Checked);
@@ -1241,7 +1263,8 @@ namespace StoraNow
 
         internal static readonly (string id, string name, string desc, string risky)[] LabItems =
         {
-            ("similar", "비슷한 사진 찾기", "중복 파일 페이지에 버튼이 생깁니다. 크기 · 화질 · 형식만 다른 사진을 그림 모양으로 묶습니다 (가끔 다른 사진도 묶일 수 있음).", null),
+            ("forecast", "언제 꽉 차나", "한눈에 페이지의 드라이브마다 언제쯤 가득 찰지 폭으로 짐작합니다. SpaceUp 을 연 날의 남은 공간만으로 셈하므로, 큰 파일을 한꺼번에 받으면 틀립니다.", null),
+            ("travel", "빈 공간 지도 시간 여행", "폴더 크기 페이지에 '시간 여행' 이 생깁니다. 훑을 때마다 남은 기록을 넘기며 무엇이 빈 공간을 밀어냈는지 네모 지도로 봅니다. 기록이 없는 날은 볼 수 없습니다.", null),
             ("compress", "폴더 NTFS 압축", "폴더 크기 페이지의 오른쪽 클릭 메뉴에 '이 폴더 압축' 이 생깁니다. 파일을 지우지 않고 디스크 공간만 줄입니다.",
                 "폴더 압축은 파일을 디스크에 다시 씁니다. 큰 폴더는 오래 걸리고, 압축한 파일은 열 때 CPU 를 조금 더 씁니다.\n켤까요?"),
             ("sysfiles", "시스템 큰 파일", "한눈에 페이지에 최대 절전 · 페이지 · 스왑 파일과 복원 지점 크기를 보여 주고, 최대 절전을 끄고 켤 수 있습니다.",
@@ -1315,6 +1338,7 @@ namespace StoraNow
             }.OrderByDescending(f => f.Size).ToList();
             _trees[tr.Root] = tr; _mapDir = "C:\\";
             _open.Clear(); _open.Add(users.Path); _open.Add(me.Path); _open.Add(pf.Path);
+            DemoMore();
         }
     }
 }

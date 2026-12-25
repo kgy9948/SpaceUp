@@ -285,17 +285,9 @@ CSV 내보내기	Export CSV
 실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.	Experimental features may be unstable, change or disappear without notice. Turn them off if something goes wrong.
 켜기	Turn on
 끄기	Turn off
-비슷한 사진 찾기	Find similar photos
-🧪 비슷한 사진 찾기	🧪 Find similar photos
 중복 파일 페이지에 버튼이 생깁니다. 크기 · 화질 · 형식만 다른 사진을 그림 모양으로 묶습니다 (가끔 다른 사진도 묶일 수 있음).	Adds a button to the Duplicates page. Groups photos that differ only in size, quality or format by how they look (different photos may occasionally be grouped).
 사진 목록 만드는 중…	Listing photos…
 사진 {0} / {1}	Photo {0} / {1}
-비슷한 사진 {0}장	{0} similar photos
-비슷한 사진 묶음 {0}개 (내용이 똑같지는 않으니 직접 보고 고르세요)	{0} groups of similar photos (not identical — look before you choose)
-비슷한 사진 {0}개 지움 · {1}	Deleted {0} similar photos · {1}
-── 비슷한 사진 {0}장	── {0} similar photos
-비슷한 사진 묶음 {0}개	{0} groups of similar photos
-🧪 비슷한 사진 묶음 (실험실에서 켜야 함)	🧪 Groups of similar photos (turn on in Labs first)
 폴더 NTFS 압축	Folder NTFS compression
 폴더 크기 페이지의 오른쪽 클릭 메뉴에 '이 폴더 압축' 이 생깁니다. 파일을 지우지 않고 디스크 공간만 줄입니다.	Adds 'Compress this folder' to the right-click menu of Folder sizes. Saves disk space without deleting files.
 폴더 압축은 파일을 디스크에 다시 씁니다. 큰 폴더는 오래 걸리고, 압축한 파일은 열 때 CPU 를 조금 더 씁니다.\n켤까요?	Compressing a folder rewrites its files on disk. Large folders take a while, and compressed files use a little more CPU when opened.\nTurn it on?
@@ -452,3 +444,224 @@ Windows 저장소 설정을 바꿉니다. 켤 때 원래 값을 저장해 두고
 처음 켰을 때 나온 설정 마법사 (모양 · 업데이트 · 정리 방식 · 제외할 폴더 · 실험실)	The setup wizard shown the first time you opened the app (appearance, updates, cleanup options, excluded folders, Labs)
 처음 설정 다시	Run first-run setup again
 건너뛰거나 닫아도 지금 설정은 그대로입니다.	Skipping or closing it keeps your current settings.
+지우는 방법	How to delete
+되돌림 상자는 지운 파일을 14일 동안 원래 자리 · 시간 그대로 되돌릴 수 있게 맡아 둡니다. 그동안 빈 공간은 늘지 않습니다. 정크 정리는 다시 만들어지는 임시 파일만 다루므로 바로 지웁니다.	The undo box keeps removed files for 14 days, ready to go back to the same place with the same dates. Free space does not grow meanwhile. Junk cleanup only handles temporary files that are created again, so it deletes right away.
+하루 전	a day ago
+지난주	last week
+{0}일 전	{0} days ago
+기록 {0}일째입니다. 5일 넘게, 일주일에 걸쳐 모이면 짐작합니다 (SpaceUp 을 연 날만 적습니다).	{0} day(s) noted so far. An estimate needs at least 5 days spread over a week (only days you open SpaceUp are noted).
+요즘은 거의 줄지 않습니다.	Free space is hardly shrinking these days.
+늘었다 줄었다 해서 짐작할 수 없습니다.	It goes up and down too much to tell.
+하루에 {0} 쯤 줄고 있습니다. 이대로면 {1} 뒤에 꽉 찹니다.	Shrinking by about {0} a day. At this pace it is full in {1}.
+{0}~{1}일	{0}–{1} days
+{0}~{1}달	{0}–{1} months
+{0}년 넘게 지난	more than {0} year(s)
+되돌림 상자	Undo box
+바로 지우지 않고 되돌림 상자에 먼저 담기	Put them in the undo box first instead of deleting
+휴지통 비우기와 Windows.old 는 담을 수 없어 바로 지웁니다.	Emptying the recycle bin and Windows.old cannot be boxed and are deleted right away.
+고른 항목에 되살릴 수 없는 것이 있습니다:	Some of the items you picked cannot be brought back:
+되돌림 상자에 {0}	{0} into the undo box
+{0} 를 되돌림 상자에 담았습니다. 상자를 비워야 빈 공간이 늘어납니다.	{0} went into the undo box. Free space grows once you empty the box.
+미리 열기	Look inside
+닮은 사진 고르기…	Pick similar photos…
+남길 파일이 그새 바뀌었거나 없어진 묶음은 건너뜁니다. 다시 검사하세요.	Groups whose remaining file has changed or disappeared are skipped. Please scan again.
+빈 폴더 {0}개를 되돌림 상자에 담습니다 (되돌릴 수 있음).	Put {0} empty folder(s) into the undo box (you can bring them back).
+상자에 담기	Put in box
+예전	Before
+늘어난 곳	What grew
+🧪 시간 여행	🧪 Time travel
+이 위치의 기록이 없습니다. '다시 훑기' 를 누르면 첫 기록이 남습니다.	No record of this place yet. 'Scan again' makes the first one.
+비교할 예전 기록이 없습니다. 하루 넘게 지난 뒤 다시 훑으면 늘어난 곳이 나옵니다.	No older record to compare with. Scan again after more than a day to see what grew.
+{0} · {1} → {2} ({3}) · 전체 {4}	{0} · {1} → {2} ({3}) · total {4}
+그 밖의 작은 변화 {0}	other small changes {0}
+눈에 띄게 바뀐 폴더가 없습니다	no folder changed noticeably
+시간 여행에는 이 위치의 기록이 두 개 넘게 필요합니다. '다시 훑기' 를 누를 때마다 하나씩 남습니다.	Time travel needs at least two records of this place. Each 'Scan again' leaves one.
+이 폴더 지켜보기 (한도 · 까닭)…	Keep an eye on this folder (limit, reason)…
+언제 꽉 차나	When will it be full
+한눈에 페이지의 드라이브마다 언제쯤 가득 찰지 폭으로 짐작합니다. SpaceUp 을 연 날의 남은 공간만으로 셈하므로, 큰 파일을 한꺼번에 받으면 틀립니다.	Shows on the Overview page, for each drive, a rough range for when it fills up. It only knows the free space on days you opened SpaceUp, so one big download makes it wrong.
+빈 공간 지도 시간 여행	Free-space map through time
+폴더 크기 페이지에 '시간 여행' 이 생깁니다. 훑을 때마다 남은 기록을 넘기며 무엇이 빈 공간을 밀어냈는지 네모 지도로 봅니다. 기록이 없는 날은 볼 수 없습니다.	Adds 'Time travel' to the Folder sizes page: slide through the records left by each scan and see on a map what pushed the free space out. Days without a record cannot be shown.
+되돌림 상자에 담기	Put in the undo box
+{0}까지는 원래 자리 · 시간 그대로 되돌릴 수 있습니다. 그동안 빈 공간은 늘지 않고, 기한이 지나면 비울지 묻습니다.	Until {0} they can go back to the same place with the same dates. Free space does not grow meanwhile; after that you are asked whether to empty it.
+지우기 전에	Before deleting
+파일 {0}개 · {1}	{0} file(s) · {1}
+… 외 {0}개	… and {0} more
+Windows 휴지통에서 되살립니다. 휴지통보다 큰 파일은 Windows 가 바로 지울지 먼저 묻습니다.	Restore them from the Windows recycle bin. For files too big for the bin, Windows asks before deleting them for good.
+바로 빈 공간이 되지만 다시 살릴 수 없습니다.	Frees the space at once, but there is no way back.
+파일 {0}개 ({1}) 를 완전히 지웁니다. 되살릴 수 없습니다.	Delete {0} file(s) ({1}) for good. They cannot be brought back.
+완전히 지우기	Delete for good
+되돌림 상자에 담음	put in the undo box
+되돌림 상자에 담는 중	Putting into the undo box
+검사한 뒤에 바뀐 파일 {0}개는 그대로 두었습니다. 다시 검사하세요.	{0} file(s) changed since the scan and were left alone. Please scan again.
+{0}개는 담지 못하고 그대로 두었습니다.	{0} could not be boxed and were left where they are.
+{0}개 ({1}) 를 되돌림 상자에 담았습니다.	{0} item(s) ({1}) are in the undo box.
+되돌리는 중	Bringing back
+되돌림 상자에서 {0}개 되돌림	Brought back {0} item(s) from the undo box
+{0}개를 되돌렸습니다.	Brought back {0} item(s).
+같은 이름이 이미 있던 {0}개는 이름 뒤에 (되돌림) 을 붙였습니다.	{0} had a file with the same name in place, so (restored) was added to the name.
+되돌림	restored
+{0}개는 되돌리지 못해 상자에 그대로 있습니다.	{0} could not be brought back and are still in the box.
+원래 폴더	Original folder
+SpaceUp 에서 지운 파일을 잠시 맡아 둡니다. 원래 자리 · 시간 · 속성 그대로 되돌립니다. 상자에 있는 동안은 빈 공간이 늘지 않습니다.	Keeps files removed with SpaceUp for a while. They go back with the same place, dates and attributes. Free space does not grow while they are here.
+다른 곳에 꺼내기…	Take out elsewhere…
+더 두기	Keep longer
+완전히 지우기…	Delete for good…
+기한이 지남	time is up
+비울지 정하세요	decide whether to empty it
+이대로 지우기	Delete
+{0}까지 보관	kept until {0}
+… 외 {0}개 (묶음을 통째로 되돌리면 함께 돌아갑니다)	… and {0} more (they come along when you bring back the whole batch)
+비어 있습니다. 파일을 지울 때 '되돌림 상자에 담기' 를 고르면 여기에 들어옵니다.	Empty. Files land here when you choose 'Put in the undo box' while deleting.
+상자가 차지한 공간 {0} · 묶음 {1}개	The box holds {0} · {1} batch(es)
+기한이 지난 묶음 {0}개	{0} past their time
+가장 이른 기한 {0}	next date {0}
+고른 묶음: {0}	Selected batch: {0}
+꺼내 놓을 폴더를 고르세요	Choose a folder to put them in
+파일 {0}개 · {1} 를 상자에서 완전히 지웁니다.\n이제는 되돌릴 수 없습니다.	Delete {0} file(s) · {1} from the box for good.\nThere is no way back after this.
+상자를 비우는 중	Emptying the box
+되돌림 상자 비움 · {0} 확보	Emptied the undo box · {0} freed
+되돌림 상자가 {0} 를 맡고 있습니다	The undo box holds {0}
+기한이 지난 {0} 는 비울 수 있습니다	{0} is past its time and can be emptied
+상자 열기	Open box
+지난주와 비교	Compared with last week
+무엇이 늘었는지 보려면 폴더 크기 기록이 두 번 필요합니다	Seeing what grew takes two records of your folder sizes
+첫 기록이 있습니다. 하루 넘게 지난 뒤 다시 기록하면 늘어난 곳을 짚어 줍니다.	The first record is there. Record again after more than a day to see what grew.
+지금 한 번 기록해 두면, 다음에 기록할 때 늘어난 곳을 짚어 줍니다.	Record once now, and the next record will point out what grew.
+지금 기록	Record now
+{0}과 비교	Compared with {0}
+{0}   {1} → {2}   전체 {3}	{0}   {1} → {2}   total {3}
+눈에 띄게 늘어난 폴더가 없습니다.	No folder grew noticeably.
+늘어난 곳 모두 보기	See everything that grew
+{0} 에서 옮겨 온 듯함	probably moved from {0}
+새로 생김	new
+없어짐	gone
+따로 나온 아래 폴더는 빼고	not counting subfolders listed separately
+SpaceUp 을 연 날마다 뒤에서 한 번 기록	Record quietly once on days I open SpaceUp
+폴더 크기 기록	Recording folder sizes
+{0} 를 훑는 중… (파일은 읽지 않고 크기만 봅니다)	Scanning {0}… (only sizes, files are not read)
+폴더 지킴이	Folder keeper
+커지면 안 되는 폴더에 한도와 까닭을 적어 두면, SpaceUp 을 열 때 넘었는지 알려 줍니다. 알리기만 하고 지우지 않습니다.	Give a folder that should stay small a limit and a reason, and SpaceUp tells you when you open it if the limit is passed. It only tells, it never deletes.
+한도를 넘으면 알리기만 하고, 지우지는 않습니다	Tells you when a limit is passed, never deletes
+폴더가 없습니다 (드라이브가 빠졌거나 이름이 바뀜)	Folder not found (drive removed or renamed)
+아직 재지 않았습니다	Not measured yet
+{0} / 한도 {1}	{0} / limit {1}
+{0} 넘음	{0} over
+{0}보다 {1}	{1} since {0}
+{0} 에 잼	measured {0}
+무엇이 늘었나	What grew
+큰 파일 보기	Large files
+한도 바꾸기	Change limit
+그만 지키기	Stop watching
+{0}\n한도와 잰 기록만 없앱니다. 폴더는 그대로입니다.	{0}\nOnly the limit and the measurements are removed. The folder stays as it is.
+지켜볼 폴더를 고르세요	Choose a folder to watch
+지금 다시 재기	Measure again now
+이 크기를 넘으면 알려 주세요	Tell me when it is bigger than
+까닭 (나중에 볼 나에게 한 줄, 비워도 됩니다)	Reason (a line for your later self, optional)
+예: 받은 파일은 한 달에 한 번 비우기로 했다	e.g. I empty my downloads once a month
+폴더 재는 중	Measuring folders
+{0} 이(가) 한도를 {1} 넘었습니다.	{0} is {1} over its limit.
+보기	Show
+기한이 지난 되돌림 상자 묶음을 비움 · {0}	Emptied undo box batches past their time · {0}
+중복 · 큰 파일 · 안 쓰는 파일 · 닮은 사진 · 빈 폴더를 지울 때 (지울 때마다 바꿀 수 있음)	For duplicates, large and unused files, similar photos and empty folders (you can change it each time)
+{0}일	{0} days
+상자에 두는 기간	Keep in the box for
+기한이 지나면 묻지 않고 비우기	Empty without asking when the time is up
+꺼 두면 기한이 지나도 그대로 두고, 한눈에 화면에서 비울지 묻습니다. SpaceUp 을 제거해도 상자 안의 파일은 드라이브의 $SpaceUp.Box 폴더에 남으니, 제거하기 전에 되돌리거나 비우세요.	When off, files stay after their time and the Overview page asks whether to empty them. If you uninstall SpaceUp, boxed files stay in the $SpaceUp.Box folder on the drive, so bring them back or empty the box first.
+정크 정리는 다시 만들어지는 임시 파일만 다루므로 바로 지웁니다. 정리할 때 '되돌림 상자에 먼저 담기' 를 고를 수도 있습니다.	Junk cleanup only handles temporary files that are created again, so it deletes right away. You can choose to put them in the undo box first when cleaning.
+닮은 사진 찾기	Finding similar photos
+읽지 못한 사진 {0}장은 뺐습니다 (webp · heic 등).	{0} photo(s) could not be read and were left out (webp, heic and so on).
+닮은 사진이 없습니다.	No similar photos.
+닮은 사진 묶음 {0}개를 찾았습니다.	Found {0} group(s) of similar photos.
+남길 사진이 그새 바뀌었거나 없어진 묶음은 건너뜁니다.	Groups whose remaining photo has changed or disappeared are skipped.
+닮은 사진	Similar photos
+닮은 사진 {0}장 지움 · {1}	Removed {0} similar photo(s) · {1}
+클라우드에만 있는 파일 {0}개는 뺐습니다 (지우면 클라우드에서도 지워짐).	{0} cloud-only file(s) left out (deleting them would delete them from the cloud too).
+파일이 없습니다 (옮겼거나 이미 지운 파일).	The file is not there (moved or already deleted).
+빈 폴더입니다.	This folder is empty.
+클라우드에만 있는 파일이라 열지 않았습니다 (열면 내려받습니다).	Not opened because it is only in the cloud (opening would download it).
+빈 파일입니다 (0바이트).	Empty file (0 bytes).
+너무 큰 그림이라 미리 보지 않습니다.	This picture is too big to look at here.
+안에 {0}개 · 풀면 {1}	{0} inside · {1} unpacked
+만든 곳	Made by
+프로그램 · 설치 파일	Program or installer
+프로그램 정보가 들어 있지 않습니다.	It carries no program details.
+SpaceUp 안에서는 볼 수 없는 종류입니다.	SpaceUp cannot show this kind of file.
+권한이 없어 열지 못했습니다.	No permission to open it.
+다른 프로그램이 쓰고 있어 열지 못했습니다.	Another program is using it.
+깨졌거나 읽을 수 없는 파일입니다.	The file is damaged or cannot be read.
+동영상 (MP4 · MOV)	Video (MP4 · MOV)
+동영상 (MKV · WebM)	Video (MKV · WebM)
+소리 (MP3)	Sound (MP3)
+지우지 않고 남기기	Keep this one
+다 봤습니다	Done
+여는 중…	Opening…
+추천	Best
+남김	Keep
+지움	Remove
+닮은 사진 고르기	Pick similar photos
+이전 묶음	Previous group
+다음 묶음	Next group
+추천만 남기기	Keep only the best
+모두 남기기	Keep all
+같은 자리 확대해서 비교	Compare the same spot zoomed in
+고른 사진 지우기…	Remove picked photos…
+한 장은 남겨 둡니다. 모두 지우려면 탐색기에서 지우세요.	One photo always stays. To remove them all, use File Explorer.
+크기 · 화질만 다른 같은 사진 {0}장	The same photo in {0} sizes or qualities
+닮은 사진 {0}장	{0} similar photos
+추천한 까닭: {0}. 고르는 것은 직접 하세요.	Why this one: {0}. The choice is yours.
+추천 없음: 	No suggestion: 
+사진을 누르면 '지움' 으로 바뀝니다. 오른쪽 클릭 또는 Enter 로 크게 봅니다.	Click a photo to mark it 'Remove'. Right-click or Enter shows it large.
+지울 사진 {0}장 · {1}	{0} photo(s) to remove · {1}
+큰 사진이 오히려 흐립니다. 키운 사진일 수 있으니 직접 보고 고르세요.	The bigger one is blurrier and may just be enlarged. Please look and decide.
+같은 사진 가운데 가장 큽니다	the largest version of this photo
+크기는 같고 가장 덜 압축됐습니다	same size, least compressed
+거의 같습니다. 어느 것을 남겨도 비슷합니다.	They are almost the same. Any of them is fine to keep.
+가장 또렷합니다	the sharpest
+차이가 뚜렷하지 않습니다. 표정 · 구도를 보고 고르세요.	The difference is not clear. Decide by faces and framing.
+정크 검사 (--clean: 정리, --all: 기본 해제 항목 포함, --box: 지우지 않고 되돌림 상자에 담기)	Scan junk (--clean: clean it, --all: include items that are off by default, --box: put in the undo box instead of deleting)
+빈 폴더 찾기 (--delete: 휴지통으로, --box: 되돌림 상자로)	Find empty folders (--delete: to the recycle bin, --box: to the undo box)
+되돌림 상자 보기 · 되돌리기 (--to: 다른 폴더에 꺼내기) · 완전히 지우기 · 더 두기	Undo box: list, bring back (--to: into another folder), delete for good, keep longer
+지난주 기록과 비교해 늘어난 폴더 (--record: 먼저 지금 크기를 기록)	What grew since last week's record (--record: record the sizes now first)
+폴더 지킴이: 한도와 까닭 (check: 다시 재고, 넘은 폴더가 있으면 종료 코드 3)	Folder keeper: limits and reasons (check: measure again, exit code 3 if one is over)
+닮은 사진 묶음과 추천 한 장 (지우지 않음)	Groups of similar photos with a suggested best one (deletes nothing)
+{0}: 되돌림 상자에 담을 수 없어 건너뜀	{0}: cannot be boxed, skipped
+{0} 를 되돌림 상자에 담을까요?	Put {0} into the undo box?
+{0} 를 되돌림 상자에 담음 · 건너뜀 {1}개	{0} put in the undo box · {1} skipped
+빈 폴더 {0}개를 되돌림 상자에 담을까요?	Put {0} empty folder(s) into the undo box?
+── 닮은 사진 {0}장	── {0} similar photos
+닮은 사진 묶음 {0}개 (* 추천)	{0} group(s) of similar photos (* suggested)
+읽지 못한 사진 {0}장	{0} photo(s) could not be read
+보관 기한	Kept until
+무엇	What
+(지남)	(passed)
+사용법: spaceup undo [restore|purge|keep ID] [--to DIR]	Usage: spaceup undo [restore|purge|keep ID] [--to DIR]
+그런 묶음이 없습니다: {0}	No such batch: {0}
+파일 {0}개 · {1} 를 상자에서 완전히 지웁니다. 되돌릴 수 없습니다.	Delete {0} file(s) · {1} from the box for good? There is no way back.
+비교할 기록이 모자랍니다. --record 로 기록해 두고 하루 넘게 지난 뒤 다시 하세요.	Not enough records. Use --record now and try again after more than a day.
+한도를 1M 보다 크게 적어 주세요 (예: --limit 20G)	Give a limit larger than 1M (e.g. --limit 20G)
+폴더가 없습니다	Folder not found
+지켜보던 폴더가 아닙니다	This folder is not being watched
+사용법: spaceup guard [add DIR --limit 20G --why "..." | remove DIR | check]	Usage: spaceup guard [add DIR --limit 20G --why "..." | remove DIR | check]
+한도	Limit
+까닭	Reason
+넘음	over
+그 밖의 파일	Other files
+훑지 못한 곳	Not scanned
+빈 공간	Free space
+시간	Time
+기록을 읽는 중…	Reading records…
+바로 앞 기록보다 {0}	{0} since the previous record
+예전 버전의 기록이라 빈 공간은 적혀 있지 않습니다	made by an older version, without free space
+누르면 들어가고, 오른쪽 클릭으로 나옵니다	click to go in, right-click to go back
+다른 프로그램이 쓰는 중	in use by another program
+권한이 없음	no permission
+다른 드라이브로 이어지는 자리	leads to another drive
+이미 없는 파일	already gone
+가는 길에 다른 곳으로 이어지는 폴더 링크가 생김	a folder on the way now links somewhere else
+클라우드에만 있는 파일	only in the cloud
+네트워크 폴더 (상자를 만들 수 없음)	network folder (no box possible there)
+상자를 만들지 못함	the box could not be created
+Windows 가 거절함	refused by Windows
+그새 내용이 바뀜	changed since the scan
+디스크 공간이 모자람	not enough disk space
+{0}개	{0} item(s)

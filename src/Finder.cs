@@ -23,7 +23,7 @@ namespace StoraNow
             .Select(n => n == "Downloads" ? Path.Combine(Home, "Downloads") : Environment.GetFolderPath((Environment.SpecialFolder)Enum.Parse(typeof(Environment.SpecialFolder), n == "Desktop" ? "DesktopDirectory" : n == "Documents" ? "MyDocuments" : "My" + n)))
             .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-        static readonly string[] SkipDirs = { @"\Windows\WinSxS", @"\Windows\Installer", @"\System Volume Information", @"\$Recycle.Bin", @"\Windows\servicing", @"\Windows\System32\DriverStore" };
+        static readonly string[] SkipDirs = { @"\Windows\WinSxS", @"\Windows\Installer", @"\System Volume Information", @"\$Recycle.Bin", @"\Windows\servicing", @"\Windows\System32\DriverStore", @"\" + UndoBox.Folder };
         public static bool Skip(string d) => SkipDirs.Any(s => d.EndsWith(s, StringComparison.OrdinalIgnoreCase) || d.IndexOf(s + "\\", StringComparison.OrdinalIgnoreCase) >= 0) || IsExcluded(d);
 
         // ── 제외할 폴더 (설정): 큰 파일 · 안 쓰는 파일 · 중복 · 빈 폴더 검사와 지우기 · 옮기기에서 빼는 폴더 ──
@@ -59,7 +59,8 @@ namespace StoraNow
         {
             LoadExclusions();
             var bag = new ConcurrentBag<FEntry>();
-            FastFs.Walk(roots, e => { if (e.Size >= min) bag.Add(e); }, ct, Skip, progress);
+            Safe.CloudSkipped = 0;
+            FastFs.Walk(roots, e => { if (e.Size >= min && !Safe.SkipCloud(e.Attr)) bag.Add(e); }, ct, Skip, progress);
             return bag.OrderByDescending(e => e.Size).Take(top).ToList();
         }
 
@@ -111,6 +112,7 @@ namespace StoraNow
             var cut = DateTime.Now.AddDays(-days);
             var bag = new ConcurrentBag<FEntry>();
             string dl = Path.Combine(Home, "Downloads");
+            Safe.CloudSkipped = 0;
             FastFs.Walk(roots, e =>
             {
                 // 접근 시간은 백신 검사 · 색인이 자주 바꾸고, 만든 시간은 복사 · 백업 복원 때 바뀌어서 믿기 어려움 → 기본은 마지막 수정 시간
@@ -118,7 +120,7 @@ namespace StoraNow
                 if (useAccess && e.Access > last) last = e.Access;
                 if (last > cut) return;
                 bool installer = e.Path.StartsWith(dl, StringComparison.OrdinalIgnoreCase) && InstallerExt.Any(x => e.Path.EndsWith(x, StringComparison.OrdinalIgnoreCase)) && e.Size >= 1 << 20;
-                if (e.Size >= min || installer) bag.Add(e);
+                if ((e.Size >= min || installer) && !Safe.SkipCloud(e.Attr)) bag.Add(e);
             }, ct, d => Skip(d) || Path.GetFileName(d).StartsWith(".") || d.EndsWith(@"\AppData", StringComparison.OrdinalIgnoreCase), progress);
             return bag.OrderByDescending(e => e.Size).ToList();
         }
@@ -128,8 +130,8 @@ namespace StoraNow
         {
             LoadExclusions();
             var all = new ConcurrentBag<FEntry>();
-            progress?.Invoke(0, "파일 목록 만드는 중…");
-            FastFs.Walk(roots, e => { if (e.Size >= Math.Max(1, min) && (e.Attr & (FileAttributes.System | FileAttributes.Offline)) == 0) all.Add(e); }, ct, Skip);
+            progress?.Invoke(0, "파일 목록 만드는 중…"); Safe.CloudSkipped = 0;
+            FastFs.Walk(roots, e => { if (e.Size >= Math.Max(1, min) && (e.Attr & FileAttributes.System) == 0 && !Safe.SkipCloud(e.Attr)) all.Add(e); }, ct, Skip);
             var bySize = all.GroupBy(e => e.Size).Where(g => g.Count() > 1).ToList();
             // 같은 파일이 두 번 들어간 경우(겹치는 폴더) 제거
             var cands = bySize.Select(g => g.GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList()).Where(l => l.Count > 1).ToList();
@@ -181,13 +183,14 @@ namespace StoraNow
         public static int Recycle(IEnumerable<string> paths)
         {
             int ok = 0;
+            if (Safe.TestRoot != null) throw new InvalidOperationException("시험 중에는 휴지통을 쓰지 않음");
             foreach (var chunk in paths.Select((p, i) => (p, i)).GroupBy(x => x.i / 200, x => x.p).Select(g => g.ToList()))
             {
                 // pFrom: 이중 널로 끝나는 경로 목록 (긴 경로 접두사는 셸이 받지 않으므로 그대로)
                 IntPtr from = Marshal.StringToHGlobalUni(string.Join("\0", chunk) + "\0\0");
                 try
                 {
-                    var op = new SHFILEOPSTRUCT { wFunc = 3 /*DELETE*/, pFrom = from, fFlags = 0x0040 | 0x0010 | 0x0400 | 0x0004 /*ALLOWUNDO|NOCONFIRMATION|NOERRORUI|SILENT*/ };
+                    var op = new SHFILEOPSTRUCT { wFunc = 3 /*DELETE*/, pFrom = from, fFlags = 0x0040 | 0x0010 | 0x0400 | 0x0004 | 0x4000 /*ALLOWUNDO|NOCONFIRMATION|NOERRORUI|SILENT|WANTNUKEWARNING: 휴지통에 안 들어가 바로 지워질 파일이면 Windows 가 먼저 물음*/ };
                     SHFileOperation(ref op);
                 }
                 finally { Marshal.FreeHGlobal(from); }
@@ -198,10 +201,18 @@ namespace StoraNow
         /// <summary>바로 삭제 (되살릴 수 없음). 지운 수</summary>
         public static int Delete(IEnumerable<string> paths)
         {
-            int ok = 0;
-            foreach (var p in paths) try { var fi = new FileInfo(p); if (fi.IsReadOnly) fi.IsReadOnly = false; fi.Delete(); ok++; } catch { }
+            int ok = 0; var stray = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in paths)
+            {
+                Safe.Guard(p);
+                if (!Safe.TryStat(p, out var st) || st.IsDir || Safe.IsCloud(st.Attr) || Safe.Strayed(p, stray)) continue;
+                if ((st.Attr & FileAttributes.ReadOnly) != 0) Safe.SetAttr(p, st.Attr & ~FileAttributes.ReadOnly);
+                if (Safe.DeleteFile(Safe.Long(p))) ok++;
+            }
             return ok;
         }
+        /// <summary>검사한 뒤로 크기 · 수정 시간이 그대로인가 (그새 바뀐 파일은 더 이상 같은 파일이 아닐 수 있음)</summary>
+        public static bool Same(FEntry f) => Safe.TryStat(f.Path, out var s) && !s.IsDir && s.Size == f.Size && Math.Abs((s.WriteTime - f.Write).TotalSeconds) < 1;
         /// <summary>others 를 keep 의 하드 링크로 바꿈 (같은 볼륨만). 바꾼 수</summary>
         public static int HardLink(string keep, IEnumerable<string> others)
         {
@@ -209,7 +220,7 @@ namespace StoraNow
             foreach (var o in others)
             {
                 if (!string.Equals(Path.GetPathRoot(o), Path.GetPathRoot(keep), StringComparison.OrdinalIgnoreCase)) continue;
-                string tmp = o + ".spaceup-tmp";
+                string tmp = o + ".spaceup-tmp"; Safe.Guard(o);
                 try
                 {
                     File.Move(o, tmp);
@@ -232,6 +243,7 @@ namespace StoraNow
                 var f = files[i];
                 progress?.Invoke(i / (double)files.Count, Path.GetFileName(f.Path));
                 if (string.Equals(Path.GetDirectoryName(f.Path), dest.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+                Safe.Guard(f.Path); Safe.Guard(dest);
                 try { File.Move(f.Path, Unique(Path.Combine(dest, Path.GetFileName(f.Path)))); moved++; bytes += f.Size; }
                 catch (Exception ex) { failed++; Kit.Log("옮기기 실패 " + f.Path + ": " + ex.Message); }
             }

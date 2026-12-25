@@ -1,5 +1,5 @@
 // 실험실 (Labs): 기본 꺼짐. 켜야만 메뉴 · 버튼이 생기고, 꺼져 있으면 앱 동작에 영향이 없다.
-//  - similar  : 비슷한 사진 찾기 (dHash — 크기 · 압축만 다른 사진도 묶음)
+//  - forecast : 언제 꽉 차나 (Growth.cs) · travel : 빈 공간 지도 시간 여행 (Travel.cs)
 //  - compress : 폴더 NTFS 압축 (compact.exe) — 파일을 지우지 않고 디스크 공간만 줄임
 //  - sysfiles : 시스템 큰 파일 (최대 절전 · 페이지 · 스왑 파일 · 복원 지점) 보기, 최대 절전 끄기
 //  - autoscan : 앱을 열면 정크를 미리 검사
@@ -28,69 +28,6 @@ namespace StoraNow
     public static class Labs
     {
         public static bool On(string name) => Kit.GetBool("lab." + name, false);
-
-        // ── 비슷한 사진 ──
-        static readonly string[] ImgExt = { ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp" };
-        public static bool IsImage(string p) => ImgExt.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>차이 해시(dHash 64비트): 9x8 로 줄인 회색 그림에서 옆 칸보다 밝으면 1. 못 읽으면 null</summary>
-        public static ulong? DHash(string path)
-        {
-            try
-            {
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var img = Image.FromStream(fs, false, false))
-                using (var bmp = new Bitmap(9, 8, PixelFormat.Format24bppRgb))
-                {
-                    using (var g = Graphics.FromImage(bmp))
-                    {
-                        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                        g.DrawImage(img, new Rectangle(0, 0, 9, 8));
-                    }
-                    var px = new int[72];
-                    for (int y = 0; y < 8; y++) for (int x = 0; x < 9; x++) { var c = bmp.GetPixel(x, y); px[y * 9 + x] = c.R * 299 + c.G * 587 + c.B * 114; }
-                    ulong h = 0; int bit = 0;
-                    for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++, bit++) if (px[y * 9 + x] > px[y * 9 + x + 1]) h |= 1UL << bit;
-                    return h;
-                }
-            }
-            catch { return null; }
-        }
-
-        static int Bits(ulong v) { int n = 0; while (v != 0) { v &= v - 1; n++; } return n; }
-
-        /// <summary>비슷한 사진 묶음. dist: 64비트 중 다른 비트 수 허용치 (0~12, 기본 6)</summary>
-        public static List<DupGroup> Similar(IEnumerable<string> roots, int dist, CancellationToken ct, Action<double, string> progress = null)
-        {
-            Finder.LoadExclusions();
-            progress?.Invoke(0, "사진 목록 만드는 중…");
-            var all = new ConcurrentBag<FEntry>();
-            FastFs.Walk(roots, e => { if (e.Size >= 8 << 10 && e.Size <= 80L << 20 && IsImage(e.Path) && (e.Attr & (FileAttributes.System | FileAttributes.Offline)) == 0) all.Add(e); }, ct, d => Finder.Skip(d) || d.EndsWith(@"\AppData", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(d).StartsWith("."));
-            var files = all.GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Take(30000).ToList();
-            var hashes = new ulong?[files.Count]; int done = 0;
-            Parallel.For(0, files.Count, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2) }, i =>
-            {
-                hashes[i] = DHash(files[i].Path);
-                int d = Interlocked.Increment(ref done);
-                if ((d & 31) == 0) progress?.Invoke(d / (double)Math.Max(1, files.Count) * 0.9, I18n.F("사진 {0} / {1}", d, files.Count));
-            });
-            // 한 가지 색으로 칠한 그림(해시가 0 또는 모두 1)은 서로 다 닮아 보이므로 뺌
-            var idx = Enumerable.Range(0, files.Count).Where(i => hashes[i].HasValue && hashes[i].Value != 0 && hashes[i].Value != ulong.MaxValue).ToList();
-            var parent = idx.ToDictionary(i => i, i => i);
-            int Find(int x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
-            dist = Math.Max(0, Math.Min(12, dist));
-            for (int a = 0; a < idx.Count; a++)
-            {
-                if ((a & 255) == 0) { ct.ThrowIfCancellationRequested(); progress?.Invoke(0.9 + 0.1 * a / Math.Max(1, idx.Count), "비교 중…"); }
-                ulong ha = hashes[idx[a]].Value;
-                for (int b = a + 1; b < idx.Count; b++)
-                    if (Bits(ha ^ hashes[idx[b]].Value) <= dist) { int ra = Find(idx[a]), rb = Find(idx[b]); if (ra != rb) parent[rb] = ra; }
-            }
-            return idx.GroupBy(Find).Where(g => g.Count() > 1)
-                .Select(g => { var fs = g.Select(i => files[i]).OrderByDescending(f => f.Size).ToList(); return new DupGroup { Size = fs[0].Size, Hash = "similar", Files = fs }; })
-                .OrderByDescending(g => g.Files.Skip(1).Sum(f => f.Size)).ToList();
-        }
 
         // ── NTFS 압축 ──
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern uint GetCompressedFileSizeW(string name, out uint high);

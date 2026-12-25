@@ -33,6 +33,7 @@ namespace StoraNow
         /// <summary>마법사 열기 (모달). 테마 · 언어를 바꾸면 새 모양으로 다음 단계부터 다시 열고, 끝나면 본 창을 다시 그림</summary>
         public static void Run(KitForm owner)
         {
+            if (Kit.GetRaw("firstrun.done") == null && Kit.GetRaw("delete.how") == null) MainForm.How = "box";   // 새로 쓰는 사람은 되돌림 상자부터 (예전부터 쓰던 사람의 방법은 그대로)
             Kit.Set("firstrun.done", true);   // 중간에 닫아도 '본 것'
             int step = 0; bool look = false;
             while (true)
@@ -134,8 +135,8 @@ namespace StoraNow
                 w.SkipStep(); Pump(80);
                 Check("건너뛰기는 그 단계 값을 쓰지 않음", Kit.GetRaw("update.auto") == null && w.Step == 2);
                 // 3) ③ 정리 방식: 휴지통 끄기 (키보드) → 다음 → 씀
-                w.Key(Keys.Tab); w.Key(Keys.Space); w.Key(Keys.Enter); Pump(80);
-                Check("키보드로 휴지통 끄기 → delete.recycle=false", Kit.GetRaw("delete.recycle") is bool b && !b);
+                w.Key(Keys.Tab); w.TestNextChoice(); w.Key(Keys.Control | Keys.Enter); Pump(80);
+                Check("키보드로 지우는 방법 바꾸기 → delete.how=direct", Kit.Get("delete.how", "") == "direct");
                 Check("정크 기본 항목은 안 건드리면 안 씀", Kit.GetRaw("junk.sel") == null);
                 // 4) ④ 제외할 폴더: 하나 더하고 다음
                 w.TestAddExclusion(dir); w.Key(Keys.Enter); Pump(80);
@@ -143,7 +144,7 @@ namespace StoraNow
                 // 5) ⑤ 실험실: 위험하지 않은 '열 때 정크 미리 검사' 켜고 다음
                 w.TestSetLab("autoscan", true); w.Key(Keys.Enter); Pump(80);
                 Check("실험 기능 켜기 → lab.autoscan=true", Labs.On("autoscan"));
-                Check("다른 실험 기능은 그대로 꺼짐", !Labs.On("similar") && !Labs.On("compress") && Labs.SysLabs.All(x => !Labs.On(x.Id)));
+                Check("다른 실험 기능은 그대로 꺼짐", !Labs.On("travel") && !Labs.On("compress") && Labs.SysLabs.All(x => !Labs.On(x.Id)));
                 Check("⑥ 요약 단계", w.Step == 5);
                 w.Key(Keys.Escape); Pump(80);
             }
@@ -195,7 +196,7 @@ namespace StoraNow
 
         // 고르는 중인 값 (단계마다 지금 설정에서 읽고, '다음' 에서 바뀐 것만 씀)
         string _theme, _lang;
-        bool _upAuto, _upInst, _recycle, _access;
+        bool _upAuto, _upInst, _access; int _how;
         int _days, _keep;
         HashSet<string> _junkOn;
         List<string> _excl;
@@ -304,7 +305,7 @@ namespace StoraNow
             {
                 case 0: _theme = Kit.Get("theme", "auto"); _lang = Kit.Get("lang", "auto"); break;
                 case 1: _upAuto = Updater.AutoCheck; _upInst = Updater.AutoInstall; break;
-                case 2: _recycle = Kit.GetBool("delete.recycle", true); _access = Kit.GetBool("unused.access", false); _days = DaysNow; _keep = KeepNow; _junkOn = JunkNow(); break;
+                case 2: _how = Array.IndexOf(MainForm.Hows, MainForm.How); _access = Kit.GetBool("unused.access", false); _days = DaysNow; _keep = KeepNow; _junkOn = JunkNow(); break;
                 case 3: _excl = Finder.Exclusions.ToList(); break;
                 case 4:
                     _labs.Clear();
@@ -330,7 +331,7 @@ namespace StoraNow
                     if (_upInst != Updater.AutoInstall) Kit.Set("update.install", _upInst);
                     break;
                 case 2:
-                    if (_recycle != Kit.GetBool("delete.recycle", true)) Kit.Set("delete.recycle", _recycle);
+                    if (MainForm.Hows[_how] != MainForm.How) MainForm.How = MainForm.Hows[_how];
                     if (_access != Kit.GetBool("unused.access", false)) Kit.Set("unused.access", _access);
                     if (_days != DaysNow) Kit.Set("unused.days", _days);
                     if (_keep != KeepNow) Kit.Set("dupes.keep", _keep);
@@ -447,7 +448,8 @@ namespace StoraNow
         void BuildClean()
         {
             var del = Card("지우기", "중복 · 큰 파일 · 안 쓰는 파일을 지울 때");
-            Check(del, "휴지통으로 보내기 (되살릴 수 있음)", _recycle, v => _recycle = v, "정크 정리는 다시 만들어지는 임시 파일만 다루므로 휴지통을 거치지 않고 바로 지웁니다.");
+            Combo(del, I18n.T("지우는 방법"), _how, v => _how = v, MainForm.HowNames);
+            KitForm.Full(del, Sub("되돌림 상자는 지운 파일을 14일 동안 원래 자리 · 시간 그대로 되돌릴 수 있게 맡아 둡니다. 그동안 빈 공간은 늘지 않습니다. 정크 정리는 다시 만들어지는 임시 파일만 다루므로 바로 지웁니다."));
             var un = Card("안 쓰는 파일", "'마지막 사용' 을 판단하는 기준");
             Combo(un, I18n.T("기준"), _days, v => _days = v, DayLabels);
             Check(un, "마지막으로 연 시간(접근 시간)도 따지기", _access, v => _access = v, "기본은 마지막으로 고친 때만 봅니다. 백신 · 검색 색인이 파일을 읽을 때도 접근 시간이 바뀌어서, 켜면 거의 모든 파일이 최근에 쓴 것으로 보일 수 있습니다.");
@@ -511,6 +513,7 @@ namespace StoraNow
             return true;
         }
         internal void TestAddExclusion(string p) => AddExclusion(p);
+        public void TestNextChoice() { if (_ki >= 0 && _keys[_ki] is TCombo c) c.SelectedIndex++; }
         internal void TestSetLab(string id, bool on) => _labs[id] = on;
 
         // ⑤ 실험실
@@ -554,7 +557,7 @@ namespace StoraNow
             R("테마", I18n.T(Kit.ThemeLabel(Kit.Get("theme", "auto"))));
             R("언어", I18n.T(ll[Math.Max(0, Array.IndexOf(Langs, Kit.Get("lang", "auto")))]));
             R("업데이트", Updater.AutoCheck ? I18n.T(Updater.AutoInstall ? "자동 확인 · 닫을 때 자동 설치" : "자동 확인") : I18n.T("자동 확인 끔"));
-            R("지우기", I18n.T(Kit.GetBool("delete.recycle", true) ? "휴지통으로 보내기" : "바로 삭제 (되살릴 수 없음)"));
+            R("지우기", I18n.T(MainForm.HowNames[Array.IndexOf(MainForm.Hows, MainForm.How)]));
             R("안 쓰는 파일", I18n.T(DayLabels[DaysNow]) + (Kit.GetBool("unused.access", false) ? " · " + I18n.T("접근 시간도 따짐") : ""));
             R("중복 파일", I18n.T(MainForm.KeepRules[KeepNow]));
             var jn = JunkNow();
