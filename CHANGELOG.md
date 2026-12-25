@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
+- 창을 최대화 · 최소화에서 되돌릴 때마다 길어져 목록 아래쪽이 화면 밖으로 나가던 문제를 고쳤습니다
+- 앱 안에서 업데이트하면 지금 쓰는 SpaceUp 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다
+
+---
+- Coming back from maximised or minimised no longer makes the window taller, which pushed the end of the list off the screen
+- Updating from inside the app now replaces the SpaceUp you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old
+
 ## 1.9.0 (2026-12-25) — 되돌림 상자 · 지난주와 비교 · 닮은 사진 고르기 · Undo box, last week compared, similar photos
 - **되돌림 상자**: 지운 파일을 같은 드라이브의 상자에 14일(3~90일) 동안 맡아 둡니다. 원래 자리 · 시간 · 속성 그대로 되돌리고, 다른 곳에 꺼낼 수도 있습니다. 상자에 있는 동안은 빈 공간이 늘지 않으며, 얼마를 언제까지 맡고 있는지 늘 보여 줍니다. 기한이 지나도 묻지 않고 지우지 않습니다
 - **지우기 전 미리 열기**: 지울 파일 안을 그 자리에서 넘겨 보고, 남길 것은 빼 둡니다. 지울 때마다 되돌림 상자 · 휴지통 · 바로 삭제 가운데 고릅니다
